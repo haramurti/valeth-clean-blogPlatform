@@ -10,6 +10,7 @@ import (
 	"valeth-clean-blogPlatform/internal/infrastructure"
 	"valeth-clean-blogPlatform/internal/repository"
 	"valeth-clean-blogPlatform/internal/usecase"
+	"valeth-clean-blogPlatform/internal/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -21,6 +22,9 @@ func main() {
 	// 1. Setup Config & DB
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found, using system environment variables")
+	}
+	if err := utils.CheckSecret(); err != nil {
+		log.Fatal(err)
 	}
 	db, err := config.NewDatabase()
 	if err != nil {

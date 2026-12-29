@@ -2,17 +2,37 @@ package utils
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// KUNCI RAHASIA (Jangan sampe orang tau)
-// Di dunia nyata, ini ditaruh di .env
-var SecretKey = []byte("rahasia-negara-kuma-blog-2026")
+const minSecretLength = 32
+
+// KUNCI RAHASIA (Jangan sampe orang tau), diambil dari env JWT_SECRET.
+// Dibaca pas dipanggil, bukan di var global, karena .env baru di-load di main().
+func secretKey() ([]byte, error) {
+	secret := os.Getenv("JWT_SECRET")
+	if len(secret) < minSecretLength {
+		return nil, fmt.Errorf("JWT_SECRET wajib diisi, minimal %d karakter", minSecretLength)
+	}
+	return []byte(secret), nil
+}
+
+// CheckSecret dipanggil pas startup biar server gak jalan tanpa kunci yang aman.
+func CheckSecret() error {
+	_, err := secretKey()
+	return err
+}
 
 // 1. FUNGSI BIKIN TOKEN (Dipake pas Login)
 func GenerateToken(userID uint) (string, error) {
+	key, err := secretKey()
+	if err != nil {
+		return "", err
+	}
+
 	// Isi data token (Claims)
 	claims := jwt.MapClaims{
 		"user_id": userID,                                // Simpan ID User
@@ -23,7 +43,7 @@ func GenerateToken(userID uint) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
 	// Tanda tangani token pakai Secret Key
-	return token.SignedString(SecretKey)
+	return token.SignedString(key)
 }
 
 // 2. FUNGSI BACA TOKEN (Dipake pas User buka halaman)
@@ -34,7 +54,7 @@ func ParseToken(tokenString string) (uint, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("metode sign ngaco")
 		}
-		return SecretKey, nil
+		return secretKey()
 	})
 
 	if err != nil {
