@@ -24,8 +24,8 @@ func NewCommentHandler(app *fiber.App, u domain.CommentUseCase) {
 	api.Get("/comments/:post_id", handler.GetComments)
 
 	// 2. Kirim Komen (Protected / Harus Login)
-	protected := api.Group("/", middleware.AuthProtected)
-	protected.Post("/comments", handler.Store)
+	// Middleware dipasang per rute. Kalau pakai Group("/"), semua rute /api ikut ke-lock.
+	api.Post("/comments", middleware.AuthProtected, handler.Store)
 }
 
 // Handler: Kirim Komentar

@@ -43,11 +43,10 @@ func NewPostHandler(app *fiber.App, u domain.PostUseCase, userU domain.UserUseCa
 	app.Get("/register", handler.PageRegister)
 
 	// --- RUTE PRIVATE (Dijaga Satpam) ---
-	protected := api.Group("/", middleware.AuthProtected)
-
-	protected.Post("/posts", handler.Store)
-	protected.Delete("/posts/:id", handler.Delete)
-	protected.Post("/bookmarks/:id", handler.ToggleBookmark)
+	// Middleware dipasang per rute. Kalau pakai Group("/"), semua rute /api ikut ke-lock.
+	api.Post("/posts", middleware.AuthProtected, handler.Store)
+	api.Delete("/posts/:id", middleware.AuthProtected, handler.Delete)
+	api.Post("/bookmarks/:id", middleware.AuthProtected, handler.ToggleBookmark)
 
 	// Page View Private
 	app.Get("/library", middleware.AuthProtected, handler.PageLibrary)

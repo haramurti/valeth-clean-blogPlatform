@@ -399,20 +399,23 @@
                     return;
                 }
 
+                // Data dari user wajib di-escape sebelum masuk innerHTML
+                const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+
                 comments.forEach(c => {
-                    const avatar = c.user.avatar || 'https://api.dicebear.com/9.x/micah/svg?seed=' + c.user.name;
+                    const avatar = c.user.avatar || 'https://api.dicebear.com/9.x/micah/svg?seed=' + encodeURIComponent(c.user.name);
                     const date = new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
                     
                     const html = `
                         <div style="border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 16px;">
                             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                                <img src="${avatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+                                <img src="${esc(avatar)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
                                 <div>
-                                    <div style="font-size: 0.9rem; font-weight: 600;">${c.user.name}</div>
+                                    <div style="font-size: 0.9rem; font-weight: 600;">${esc(c.user.name)}</div>
                                     <div style="font-size: 0.75rem; color: #777;">${date}</div>
                                 </div>
                             </div>
-                            <div style="font-size: 0.95rem; color: #ddd; line-height: 1.5; white-space: pre-wrap;">${c.content}</div>
+                            <div style="font-size: 0.95rem; color: #ddd; line-height: 1.5; white-space: pre-wrap;">${esc(c.content)}</div>
                         </div>
                     `;
                     list.innerHTML += html;
