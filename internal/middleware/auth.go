@@ -6,6 +6,15 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+// AdminOnly dipasang setelah AuthProtected
+func AdminOnly(c *fiber.Ctx) error {
+	userID, _ := c.Locals("user_id").(int)
+	if !utils.IsAdmin(userID) {
+		return c.Status(fiber.StatusForbidden).Render("login", fiber.Map{"Problem": "Sesi ini bukan admin. Masuk lagi pakai kata sandi."})
+	}
+	return c.Next()
+}
+
 // Ini Satpamnya
 func AuthProtected(c *fiber.Ctx) error {
 	// 1. Ambil Token dari Cookie bernama "jwt_token"

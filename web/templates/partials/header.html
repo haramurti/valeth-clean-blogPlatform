@@ -1,0 +1,14 @@
+<header class="site-header">
+    <a class="logo" href="{{ .Lang.Prefix }}/">{{ .Site }}</a>
+    <nav>
+        <a href="{{ .Lang.Prefix }}/">{{ .T.Home }}</a>
+        <a href="{{ .Lang.Prefix }}/archive">{{ .T.Archive }}</a>
+        <a href="{{ .Lang.Prefix }}/tags">{{ .T.Tags }}</a>
+        <a href="{{ .Lang.Prefix }}/categories">{{ .T.Categories }}</a>
+        <a href="{{ .Lang.Prefix }}/about">{{ .T.About }}</a>
+        <a href="{{ .Lang.Prefix }}/search">{{ .T.Search }}</a>
+    </nav>
+    <div class="langs">
+        {{ range .Languages }}<a href="{{ .URL }}" hreflang="{{ .Tag }}"{{ if .Active }} aria-current="true"{{ end }}>{{ .Label }}</a>{{ end }}
+    </div>
+</header>

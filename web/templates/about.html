@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="{{ .Lang.Tag }}">
+<head>
+    {{ template "partials/head" . }}
+</head>
+<body>
+    {{ template "partials/header" . }}
+    <main>
+        <h1>{{ .T.About }}</h1>
+        <div class="content">{{ .T.AboutBody }}</div>
+        <p><a href="https://github.com/haramurti/valeth-clean-blogPlatform">{{ .T.AboutCode }}</a></p>
+    </main>
+</body>
+</html>

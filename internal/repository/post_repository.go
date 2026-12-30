@@ -58,11 +58,20 @@ func (m *postgresPostRepository) Store(p *domain.Post) error {
 }
 
 func (m *postgresPostRepository) Update(p *domain.Post) error {
-	return m.Conn.Save(p).Error
+	return m.Conn.Omit("User").Save(p).Error
 }
 
 func (m *postgresPostRepository) Delete(id int) error {
-	return m.Conn.Delete(&domain.Post{}, id).Error
+	// Bookmark nahan tulisan lewat foreign key, jadi dibersihin dulu bareng komentarnya
+	return m.Conn.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM user_bookmarks WHERE post_id = ?", id).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("post_id = ?", id).Delete(&domain.Comment{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&domain.Post{}, id).Error
+	})
 }
 
 func (m *postgresPostRepository) FetchByUserID(userID int) ([]domain.Post, error) {

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="{{ .Lang.Tag }}">
+<head>
+    {{ template "partials/head" . }}
+</head>
+<body>
+    {{ template "partials/header" . }}
+    <main>
+        <h1>{{ .Heading }}</h1>
+        <ul class="terms">
+            {{ range .Terms }}<li><a href="{{ .URL }}">{{ .Name }}</a> <span>{{ .Count }}</span></li>
+            {{ end }}
+        </ul>
+        {{ if not .Terms }}<p class="meta">{{ .T.Empty }}</p>{{ end }}
+    </main>
+</body>
+</html>

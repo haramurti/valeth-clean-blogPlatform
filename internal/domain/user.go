@@ -7,7 +7,7 @@ import (
 type User struct {
 	ID       uint    `json:"id" gorm:"primaryKey"`
 	GoogleID *string `json:"-" gorm:"unique;default:null"` // Jangan pernah keluar lewat API
-	Email    string  `json:"-" gorm:"uniqueIndex"` // Email harus unik, jangan keluar lewat API
+	Email    string  `json:"-" gorm:"uniqueIndex"`         // Email harus unik, jangan keluar lewat API
 	Name     string  `json:"name"`
 	Avatar   string  `json:"avatar"` // URL foto profil Google
 

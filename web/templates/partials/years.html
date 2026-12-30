@@ -1,0 +1,11 @@
+{{ range .Years }}
+<h2 class="year">{{ .Year }}</h2>
+<ul class="posts">
+    {{ range .Posts }}
+    <li>
+        <time datetime="{{ .CreatedAt.Format "2006-01-02" }}">{{ .CreatedAt.Format "01-02" }}</time>
+        <a href="{{ $.Lang.Prefix }}/post?id={{ .ID }}">{{ .Title }}</a>
+    </li>
+    {{ end }}
+</ul>
+{{ end }}

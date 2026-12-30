@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    {{ template "partials/head" . }}
+</head>
+<body>
+    {{ template "partials/admin-header" . }}
+    <main>
+        <h1>{{ .Heading }}</h1>
+        {{ if .Problem }}<p class="note" role="alert">{{ .Problem }}</p>{{ end }}
+        {{ if .Translations }}<p class="note">Tulisan ini punya terjemahan {{ .Translations }}. Kalau isinya diubah, terjemahannya nggak ikut berubah.</p>{{ end }}
+        <form class="editor" method="post" enctype="multipart/form-data">
+            <label>Judul <input name="title" value="{{ .Post.Title }}" required autocomplete="off"></label>
+            <label>Isi <textarea name="content" rows="18" required>{{ .Post.Content }}</textarea></label>
+            <div class="pair">
+                <label>Kategori <input name="category" value="{{ .Post.Category }}" autocomplete="off"></label>
+                <label>Tag, pisah pakai koma <input name="tags" value="{{ .Tags }}" autocomplete="off"></label>
+            </div>
+            <label>Foto <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+            {{ if .Post.Image }}
+            <img class="preview" src="{{ .Post.Image }}" alt="Foto sekarang">
+            <label class="check"><input type="checkbox" name="remove_image" value="1"> Hapus foto ini</label>
+            {{ end }}
+            <button class="primary">{{ if .Post.ID }}Simpan{{ else }}Terbitkan{{ end }}</button>
+        </form>
+        <script>
+            const form = document.querySelector('.editor');
+            let dirty = {{ if .Problem }}true{{ else }}false{{ end }};
+            form.addEventListener('input', () => { dirty = true; });
+            form.addEventListener('submit', () => { dirty = false; form.querySelector('.primary').disabled = true; });
+            addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+            addEventListener('pageshow', () => { form.querySelector('.primary').disabled = false; });
+            addEventListener('keydown', (e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); form.requestSubmit(); }
+            });
+        </script>
+    </main>
+</body>
+</html>

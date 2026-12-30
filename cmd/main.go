@@ -26,6 +26,9 @@ func main() {
 	if err := utils.CheckSecret(); err != nil {
 		log.Fatal(err)
 	}
+	if err := utils.CheckAdminConfig(); err != nil {
+		log.Fatal(err)
+	}
 	db, err := config.NewDatabase()
 	if err != nil {
 		log.Fatal("Gagal konek database:", err)
@@ -33,7 +36,7 @@ func main() {
 
 	// 2. Setup Engine HTML & Fiber
 	engine := html.New("./web/templates", ".html")
-	app := fiber.New(fiber.Config{Views: engine})
+	app := fiber.New(fiber.Config{Views: engine, BodyLimit: 10 * 1024 * 1024}) // foto HP sering lebih dari 4 MB
 	app.Use(cors.New())
 	app.Static("/static", "./web/static")
 
@@ -51,7 +54,7 @@ func main() {
 	// 5. Setup Handler (Delivery)
 
 	// Auth Handler
-	httpDelivery.NewAuthHandler(app, userUseCase)
+	httpDelivery.NewAuthHandler(app)
 
 	// Profile Handler
 	httpDelivery.NewProfileHandler(app, userUseCase, supabaseStorage)
@@ -60,6 +63,9 @@ func main() {
 	// 👇 PERBAIKAN PENTING: Tambahkan 'userUseCase' di sini!
 	// Urutannya harus sama dengan definisi di NewPostHandler
 	httpDelivery.NewPostHandler(app, postUseCase, userUseCase, supabaseStorage)
+
+	// Admin Handler
+	httpDelivery.NewAdminHandler(app, postUseCase, supabaseStorage)
 
 	//handler comment
 	commentRepo := repository.NewPostgresCommentRepository(db)

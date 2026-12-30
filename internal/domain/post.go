@@ -32,7 +32,12 @@ func (a *StringArray) Scan(src interface{}) error {
 	}
 
 	// Pecah berdasarkan koma
-	*a = strings.Split(source, ",")
+	// Postgres ngasih kutip di tag yang ada spasinya: {"dua kata",satu}
+	parts := strings.Split(source, ",")
+	for i := range parts {
+		parts[i] = strings.Trim(parts[i], `"`)
+	}
+	*a = parts
 	return nil
 }
 
@@ -43,8 +48,12 @@ func (a StringArray) Value() (driver.Value, error) {
 	}
 
 	// Gabungkan array jadi satu string dengan pemisah koma, lalu bungkus {}
-	// Contoh hasil: "{nature,hiking}"
-	return "{" + strings.Join(a, ",") + "}", nil
+	// Contoh hasil: {"nature","dua kata"}
+	quoted := make([]string, len(a))
+	for i, tag := range a {
+		quoted[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(tag) + `"`
+	}
+	return "{" + strings.Join(quoted, ",") + "}", nil
 }
 
 type Post struct {
