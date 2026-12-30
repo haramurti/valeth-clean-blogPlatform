@@ -1,0 +1,3 @@
+<div class="langs">
+    {{ range .Languages }}<a href="{{ .URL }}" hreflang="{{ .Tag }}"{{ if .Active }} aria-current="true"{{ end }}>{{ .Label }}</a>{{ end }}
+</div>

@@ -1,0 +1,30 @@
+<form class="actions" method="post" action="/posts/{{ .ID }}/react" data-failed="{{ .Lang.Text.VoteFailed }}" data-copied="{{ .Lang.Text.Copied }}" data-title="{{ .Title }}" data-url="{{ .Lang.Prefix }}/post?id={{ .ID }}">
+    <button name="action" value="{{ if .Stats.Liked }}un{{ end }}like" data-kind="like" title="{{ .Lang.Text.Like }}" aria-label="{{ .Lang.Text.Like }}" aria-pressed="{{ .Stats.Liked }}">
+        <svg width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#like"/></svg>
+        <span>{{ .Stats.Likes }}</span>
+    </button>
+    <a href="{{ .Lang.Prefix }}/post?id={{ .ID }}#comments" title="{{ .Lang.Text.Comments }}" aria-label="{{ .Lang.Text.Comments }}: {{ .Stats.Comments }}">
+        <svg width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#comment"/></svg>
+        <span>{{ .Stats.Comments }}</span>
+    </a>
+    <button name="action" value="{{ if .Stats.Reposted }}un{{ end }}repost" data-kind="repost" title="{{ .Lang.Text.Repost }}" aria-label="{{ .Lang.Text.Repost }}" aria-pressed="{{ .Stats.Reposted }}">
+        <svg width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#repost"/></svg>
+        <span>{{ .Stats.Reposts }}</span>
+    </button>
+    <button class="right" name="action" value="{{ if .Stats.Disliked }}un{{ end }}dislike" data-kind="dislike" title="{{ .Lang.Text.Dislike }}" aria-label="{{ .Lang.Text.Dislike }}" aria-pressed="{{ .Stats.Disliked }}">
+        <svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#dislike"/></svg>
+        {{ if .IsOwner }}<span>{{ .Stats.Dislikes }}</span>{{ end }}
+    </button>
+    <button name="action" value="{{ if .Stats.Saved }}un{{ end }}save" data-kind="save" title="{{ .Lang.Text.Bookmark }}" aria-label="{{ .Lang.Text.Bookmark }}" aria-pressed="{{ .Stats.Saved }}">
+        <svg width="24" height="24" aria-hidden="true" class="off"><use href="/static/icons.svg#save"/></svg><svg width="24" height="24" aria-hidden="true" class="on"><use href="/static/icons.svg#saved"/></svg>
+    </button>
+    <details class="more-menu">
+        <summary title="{{ .Lang.Text.More }}" aria-label="{{ .Lang.Text.More }}"><svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#more"/></svg></summary>
+        <div>
+            <button type="button" data-copy>{{ .Lang.Text.CopyLink }}</button>
+            <button type="button" data-share="https://wa.me/?text=">WhatsApp</button>
+            <button type="button" data-share="https://x.com/intent/post?text=">X</button>
+            {{ if .IsOwner }}<a href="/admin/edit/{{ .ID }}">{{ .Lang.Text.Edit }}</a>{{ end }}
+        </div>
+    </details>
+</form>

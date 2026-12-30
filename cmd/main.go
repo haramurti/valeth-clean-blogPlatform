@@ -53,26 +53,24 @@ func main() {
 
 	// 5. Setup Handler (Delivery)
 
+	// Profil pemilik blog, harus sebelum handler lain karena dipakai semua halaman
+	owner := httpDelivery.NewOwnerProfile(userUseCase)
+	app.Use(owner.Middleware)
+	httpDelivery.NewVoteHandler(app, repository.NewPostgresVoteRepository(db))
+
 	// Auth Handler
 	httpDelivery.NewAuthHandler(app)
 
-	// Profile Handler
-	httpDelivery.NewProfileHandler(app, userUseCase, supabaseStorage)
-
 	// Post Handler
-	// 👇 PERBAIKAN PENTING: Tambahkan 'userUseCase' di sini!
-	// Urutannya harus sama dengan definisi di NewPostHandler
-	httpDelivery.NewPostHandler(app, postUseCase, userUseCase, supabaseStorage)
+	commentUseCase := usecase.NewCommentUseCase(repository.NewPostgresCommentRepository(db))
+	httpDelivery.NewPostHandler(app, postUseCase, userUseCase, commentUseCase, repository.NewPostgresReactionRepository(db), owner)
 
 	// Admin Handler
 	messageRepo := repository.NewPostgresMessageRepository(db)
-	httpDelivery.NewAdminHandler(app, postUseCase, messageRepo, supabaseStorage)
+	httpDelivery.NewAdminHandler(app, postUseCase, messageRepo, supabaseStorage, owner)
 	httpDelivery.NewMessageHandler(app, messageRepo)
 
-	//handler comment
-	commentRepo := repository.NewPostgresCommentRepository(db)
-	commentUseCase := usecase.NewCommentUseCase(commentRepo)
-	httpDelivery.NewCommentHandler(app, commentUseCase)
+	httpDelivery.NewCommentHandler(app, commentUseCase, postUseCase)
 
 	// 6. Jalanin Server
 	port := os.Getenv("PORT")

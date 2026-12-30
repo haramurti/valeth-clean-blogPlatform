@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 const minPasswordLength = 12
@@ -21,6 +22,20 @@ func AdminID() int {
 
 func IsAdmin(userID int) bool {
 	return userID > 0 && userID == AdminID()
+}
+
+// IsOwner true buat akun admin dan akun lama milik orang yang sama (OWNER_ALT_USER_IDS, pisah koma).
+// Cuma ngaruh ke nama penulis yang tampil, bukan ke izin masuk.
+func IsOwner(userID int) bool {
+	if IsAdmin(userID) {
+		return true
+	}
+	for _, raw := range strings.Split(os.Getenv("OWNER_ALT_USER_IDS"), ",") {
+		if id, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && id > 0 && id == userID {
+			return true
+		}
+	}
+	return false
 }
 
 // CheckAdminConfig dipanggil pas startup biar salah setting langsung ketahuan

@@ -12,7 +12,7 @@
                 {{ range .Items }}
                 <a href="/admin/edit/{{ .ID }}"{{ if eq .ID $.Post.ID }} aria-current="page"{{ end }} data-text="{{ .Title }} {{ .Content }}">
                     <strong>{{ if .Featured }}★ {{ end }}{{ .Title }}</strong>
-                    <span><time>{{ .CreatedAt.Format "02/01/06" }}</time> {{ if .Author }}{{ .Author }} · {{ end }}{{ .Excerpt }}</span>
+                    <span><time>{{ .CreatedAt.Format "02/01/06" }}</time>{{ if .Journal }}Journal · {{ end }} {{ if .Author }}{{ .Author }} · {{ end }}{{ .Excerpt }}</span>
                 </a>
                 {{ end }}
             </section>
@@ -20,7 +20,7 @@
             <p class="meta">Belum ada tulisan.</p>
             {{ end }}
         </div>
-        <footer><a href="/admin/messages">Pesan ({{ .MessageCount }})</a> <a href="/">Lihat blog</a> <a href="/auth/logout">Keluar</a></footer>
+        <footer><a href="/admin/profile">Profil</a> <a href="/admin/messages">Pesan ({{ .MessageCount }})</a> <a href="/">Lihat blog</a> <a href="/auth/logout">Keluar</a></footer>
     </aside>
     <script>
     {

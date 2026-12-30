@@ -26,6 +26,10 @@
         </div>
         {{ if .Problem }}<p class="note" role="alert">{{ .Problem }}</p>{{ end }}
         <form id="editor" method="post" action="{{ if .Post.ID }}/admin/edit/{{ .Post.ID }}{{ else }}/admin/new{{ end }}" enctype="multipart/form-data">
+            <div class="sections" role="radiogroup" aria-label="Masuk ke tab">
+                <label><input type="radio" name="section" value="blog"{{ if not .Post.Journal }} checked{{ end }}>Random Blogs</label>
+                <label><input type="radio" name="section" value="journal"{{ if .Post.Journal }} checked{{ end }}>Journal</label>
+            </div>
             <input class="title" name="title" value="{{ .Post.Title }}" placeholder="Judul" aria-label="Judul" required autocomplete="off">
             <textarea name="content" placeholder="Mulai nulis..." aria-label="Isi" required>{{ .Post.Content }}</textarea>
             <p class="meta">Bisa pakai Markdown: <code># Judul bagian</code> buat daftar isi, <code>**tebal**</code>, <code>[link](https://...)</code>, dan <code>```</code> buat blok kode.</p>

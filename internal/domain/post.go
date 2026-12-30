@@ -77,6 +77,9 @@ type Post struct {
 	// Pilihan penulis, tampil di sisi kanan blog
 	Featured bool `json:"-" gorm:"not null;default:false"`
 
+	// Masuk tab Journal. Kalau false, masuk Random Blogs.
+	Journal bool `json:"-" gorm:"not null;default:false"`
+
 	IsBookmarked bool `json:"is_bookmarked" gorm:"-"`
 }
 

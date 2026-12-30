@@ -29,6 +29,10 @@ func (fakePosts) GetByID(int) (domain.Post, error) {
 	return domain.Post{ID: 1, Title: "Halo", Content: "isi tulisan"}, nil
 }
 
+type fakeReactions struct{ domain.ReactionRepository }
+
+func (fakeReactions) Stats([]uint, string) (map[uint]domain.PostStats, error) { return nil, nil }
+
 type fakeUsers struct{ domain.UserUseCase }
 
 type fakeComments struct{ domain.CommentUseCase }
@@ -40,8 +44,8 @@ func (fakeComments) GetByPostID(int) ([]domain.Comment, error) {
 // Urutan daftar handler disamain dengan cmd/main.go, karena urutan ngaruh ke middleware.
 func newTestApp() *fiber.App {
 	app := fiber.New()
-	NewPostHandler(app, fakePosts{}, fakeUsers{}, nil)
-	NewCommentHandler(app, fakeComments{})
+	NewPostHandler(app, fakePosts{}, fakeUsers{}, fakeComments{}, fakeReactions{}, nil)
+	NewCommentHandler(app, fakeComments{}, fakePosts{})
 	return app
 }
 
@@ -67,8 +71,6 @@ func TestPublicAPIDoesNotLeakUserIdentity(t *testing.T) {
 func TestWriteRoutesRequireLogin(t *testing.T) {
 	routes := [][2]string{
 		{"DELETE", "/api/posts/1"},
-		{"POST", "/api/bookmarks/1"},
-		{"POST", "/api/comments"},
 	}
 	for _, r := range routes {
 		resp, err := newTestApp().Test(httptest.NewRequest(r[0], r[1], nil))
@@ -96,13 +98,13 @@ func TestGroupByYear(t *testing.T) {
 
 func TestPagesRender(t *testing.T) {
 	app := fiber.New(fiber.Config{Views: html.New("../../../web/templates", ".html")})
-	NewPostHandler(app, fakePosts{}, fakeUsers{}, nil)
+	NewPostHandler(app, fakePosts{}, fakeUsers{}, fakeComments{}, fakeReactions{}, nil)
 	pages := map[string]string{
-		"/": "Baca selengkapnya", "/archive": "Arsip", "/post?id=1": "1 menit baca",
-		"/zh": "阅读全文", "/zh/archive": "归档", "/zh/post?id=1": "本文尚未翻译",
-		"/en": "Read more", "/en/archive": "Archives", "/en/post?id=1": "translated yet",
+		"/": "Suka", "/archive": "Arsip", "/post?id=1": "1 menit baca",
+		"/zh": "喜欢", "/zh/archive": "归档", "/zh/post?id=1": "本文尚未翻译",
+		"/en": "Like", "/en/archive": "Archives", "/en/post?id=1": "translated yet",
 		"/tags?name=dua+kata": "Tag: dua kata", "/en/categories?name=": "Categories: Uncategorized", "/search?q=hALO": "Cari",
-		"/ja": "続きを読む", "/ja/archive": "記事一覧", "/ja/post?id=1": "翻訳されていません",
+		"/ja": "いいね", "/ja/archive": "記事一覧", "/ja/post?id=1": "翻訳されていません",
 	}
 	for path, want := range pages {
 		resp, err := app.Test(httptest.NewRequest("GET", path, nil))
@@ -119,7 +121,7 @@ func TestPagesRender(t *testing.T) {
 
 func TestMenuPages(t *testing.T) {
 	app := fiber.New(fiber.Config{Views: html.New("../../../web/templates", ".html")})
-	NewPostHandler(app, fakePosts{}, fakeUsers{}, nil)
+	NewPostHandler(app, fakePosts{}, fakeUsers{}, fakeComments{}, fakeReactions{}, nil)
 	pages := map[string]string{
 		"/tags": "/tags?name=dua&#43;kata", "/en/categories": "Uncategorized", "/zh/about": "Neval",
 		"/search": "Cari tulisan", "/search?q=zzz": "Nggak ketemu", "/tags?name=ngasal": "Belum ada tulisan",

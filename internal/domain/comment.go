@@ -6,7 +6,8 @@ type Comment struct {
 	ID        uint      `json:"id" gorm:"primaryKey"`
 	Content   string    `json:"content" gorm:"type:text;not null"`
 	PostID    uint      `json:"post_id"`
-	UserID    uint      `json:"user_id"`
+	UserID    *uint     `json:"user_id"` // kosong kalau yang komen pengunjung tanpa akun
+	Name      string    `json:"name" gorm:"not null;default:''"`
 	User      User      `json:"user" gorm:"foreignKey:UserID"` // Biar tau siapa yg komen
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -15,10 +16,12 @@ type Comment struct {
 type CommentRepository interface {
 	Create(comment *Comment) error
 	GetByPostID(postID int) ([]Comment, error)
+	Delete(id int) error
 }
 
 // Kontrak buat Manajer (UseCase)
 type CommentUseCase interface {
 	Create(comment *Comment) error
 	GetByPostID(postID int) ([]Comment, error)
+	Delete(id int) error
 }

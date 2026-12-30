@@ -6,16 +6,23 @@
 <body>
     {{ template "partials/header" . }}
     <main class="with-side">
+        <div class="column">
         <article{{ if not .Post.Translated }} lang="id"{{ end }}>
             <h1>{{ .Post.Title }}</h1>
-            <p class="meta" lang="{{ .Lang.Tag }}">{{ .Post.CreatedAt.Format "2006-01-02" }} · {{ .Post.Words }} · {{ .Post.Minutes }}</p>
+            <div lang="{{ .Lang.Tag }}">{{ template "partials/byline" .Post }}</div>
+            <p class="meta" lang="{{ .Lang.Tag }}">{{ .Post.Words }} · {{ .Post.Minutes }}</p>
+            <div class="post-actions" lang="{{ .Lang.Tag }}">{{ template "partials/actions" .Post }}</div>
             {{ if not .Post.Translated }}<p class="note" lang="{{ .Lang.Tag }}">{{ .T.Untranslated }}</p>{{ end }}
             {{ if .Post.Image }}<img class="cover" src="{{ .Post.Image }}" alt="">{{ end }}
             <div class="content">{{ .Post.Body.HTML }}</div>
         </article>
 
-        {{ if .IsAdmin }}<p class="all"><a href="/admin/edit/{{ .Post.ID }}">Edit</a></p>{{ end }}
+        {{ if .IsAdmin }}<p class="all"><a href="/admin/edit/{{ .Post.ID }}">{{ .T.Edit }}</a></p>{{ end }}
+        {{ template "partials/comments" . }}
+        </div>
+        {{ template "partials/left" . }}
         {{ template "partials/side" . }}
     </main>
+    <script src="/static/actions.js"></script>
 </body>
 </html>

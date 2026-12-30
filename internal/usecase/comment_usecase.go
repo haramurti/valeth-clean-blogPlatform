@@ -17,3 +17,7 @@ func (u *commentUseCase) Create(c *domain.Comment) error {
 func (u *commentUseCase) GetByPostID(postID int) ([]domain.Comment, error) {
 	return u.commentRepo.GetByPostID(postID)
 }
+
+func (u *commentUseCase) Delete(id int) error {
+	return u.commentRepo.Delete(id)
+}

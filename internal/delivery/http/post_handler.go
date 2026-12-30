@@ -4,33 +4,39 @@ import (
 	"cmp"
 	"fmt"
 	"html/template"
+	"log"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"valeth-clean-blogPlatform/internal/domain"
 	"valeth-clean-blogPlatform/internal/i18n"
-	"valeth-clean-blogPlatform/internal/infrastructure"
 	"valeth-clean-blogPlatform/internal/markdown"
 	"valeth-clean-blogPlatform/internal/middleware"
 	"valeth-clean-blogPlatform/internal/utils"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 )
 
 // 1. Bikin struct pelayan
 type PostHandler struct {
 	postUseCase domain.PostUseCase
 	userUseCase domain.UserUseCase
-	storage     *infrastructure.SupabaseStorage
+	comments    domain.CommentUseCase
+	reactions   domain.ReactionRepository
+	owner       *OwnerProfile
 }
 
 // 2. Masukin pelayan
-func NewPostHandler(app *fiber.App, u domain.PostUseCase, userU domain.UserUseCase, s *infrastructure.SupabaseStorage) {
+func NewPostHandler(app *fiber.App, u domain.PostUseCase, userU domain.UserUseCase, comments domain.CommentUseCase, reactions domain.ReactionRepository, owner *OwnerProfile) {
 	handler := &PostHandler{
 		postUseCase: u,
 		userUseCase: userU,
-		storage:     s,
+		comments:    comments,
+		reactions:   reactions,
+		owner:       owner,
 	}
 
 	// 3. Daftar Menu
@@ -42,24 +48,26 @@ func NewPostHandler(app *fiber.App, u domain.PostUseCase, userU domain.UserUseCa
 
 	// Page View Public
 	for _, lang := range i18n.Languages {
-		app.Get(lang.Prefix+"/", handler.PageHome(lang))
+		app.Get(lang.Prefix+"/", handler.PageSection(lang, "/", siteName, false))
 		app.Get(lang.Prefix+"/archive", handler.PageArchive(lang))
 		app.Get(lang.Prefix+"/post", handler.PagePostDetail(lang))
 		app.Get(lang.Prefix+"/tags", handler.PageTerms(lang, "/tags", lang.Text.Tags, tagsOf))
 		app.Get(lang.Prefix+"/categories", handler.PageTerms(lang, "/categories", lang.Text.Categories, categoryOf))
 		app.Get(lang.Prefix+"/about", handler.PageAbout(lang))
+		app.Get(lang.Prefix+"/blogs", func(c *fiber.Ctx) error { return c.Redirect(lang.Prefix + "/") })
+		app.Get(lang.Prefix+"/journal", handler.PageSection(lang, "/journal", lang.Text.Journal, true))
 		app.Get(lang.Prefix+"/search", handler.PageSearch(lang))
+		app.Get(lang.Prefix+"/library", handler.PageSaved(lang))
 	}
+	app.Post("/posts/:id/react", limiter.New(limiter.Config{Max: 120, Expiration: 10 * time.Minute}), handler.React)
 
 	// --- RUTE PRIVATE (Dijaga Satpam) ---
 	// Middleware dipasang per rute. Kalau pakai Group("/"), semua rute /api ikut ke-lock.
 	api.Delete("/posts/:id", middleware.AuthProtected, middleware.AdminOnly, handler.Delete)
-	api.Post("/bookmarks/:id", middleware.AuthProtected, handler.ToggleBookmark)
 
 	// Page View Private
-	app.Get("/library", middleware.AuthProtected, handler.PageLibrary)
 	app.Get("/create", func(c *fiber.Ctx) error { return c.Redirect("/admin/new") })
-	app.Get("/profile", middleware.AuthProtected, handler.PageProfile)
+	app.Get("/profile", func(c *fiber.Ctx) error { return c.Redirect("/admin/profile") })
 }
 
 // ==========================================
@@ -157,6 +165,11 @@ type localizedPost struct {
 	Minutes    string
 	Excerpt    string
 	Body       markdown.Document
+	Author     domain.User
+	By         string
+	Lang       *i18n.Lang
+	Stats      domain.PostStats
+	IsOwner    bool
 }
 
 func localize(p domain.Post, lang *i18n.Lang) localizedPost {
@@ -177,6 +190,8 @@ func localize(p domain.Post, lang *i18n.Lang) localizedPost {
 		Minutes:    fmt.Sprintf(lang.Text.Minutes, minutes),
 		Excerpt:    excerpt(body.Plain, lang.ExcerptLength),
 		Body:       body,
+		By:         lang.Text.By,
+		Lang:       lang,
 	}
 }
 
@@ -194,6 +209,7 @@ func pageData(lang *i18n.Lang, title, path string, data fiber.Map) fiber.Map {
 	if title != siteName {
 		title += " - " + siteName
 	}
+	data["Path"], _, _ = strings.Cut(path, "?")
 	data["Lang"], data["T"], data["Title"], data["Languages"], data["Site"] = lang, lang.Text, title, links, siteName
 	return data
 }
@@ -235,24 +251,51 @@ func readingStats(text string) (count, minutes int) {
 	return words + chars, max(1, (seconds+59)/60)
 }
 
-func (h *PostHandler) PageHome(lang *i18n.Lang) fiber.Handler {
+func (h *PostHandler) entries(c *fiber.Ctx, posts []domain.Post, lang *i18n.Lang) []localizedPost {
+	entries := make([]localizedPost, 0, len(posts))
+	ids := make([]uint, 0, len(posts))
+	for _, p := range posts {
+		ids = append(ids, p.ID)
+	}
+	stats, isOwner := h.statsOf(c, ids...), utils.IsAdmin(h.getMyUserID(c))
+	for _, p := range posts {
+		entry := localize(p, lang)
+		entry.Author = h.owner.AuthorOf(p)
+		entry.Stats, entry.IsOwner = stats[p.ID], isOwner
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
+// statsOf balikin nol semua kalau gagal, biar tulisannya tetap bisa dibaca
+func (h *PostHandler) statsOf(c *fiber.Ctx, ids ...uint) map[uint]domain.PostStats {
+	stats, err := h.reactions.Stats(ids, visitorID(c))
+	if err != nil {
+		log.Println("Gagal ngitung like dan komentar:", err)
+	}
+	return stats
+}
+
+// PageSection nampilin isi satu tab: Random Blogs (sekaligus home) atau Journal
+func (h *PostHandler) PageSection(lang *i18n.Lang, path, title string, journal bool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		posts, err := h.postUseCase.Fetch("")
 		if err != nil {
 			return c.Status(500).SendString("Error database: " + err.Error())
 		}
-
-		picks := authorPicks(posts, lang, 0)
-		hasMore := len(posts) > homeLimit
-		if hasMore {
-			posts = posts[:homeLimit]
-		}
-		entries := make([]localizedPost, 0, len(posts))
+		var matched []domain.Post
 		for _, p := range posts {
-			entries = append(entries, localize(p, lang))
+			if p.Journal == journal {
+				matched = append(matched, p)
+			}
 		}
-
-		return c.Render("index", pageData(lang, siteName, "/", fiber.Map{"Entries": entries, "HasMore": hasMore, "Picks": picks}))
+		hasMore := len(matched) > homeLimit
+		if hasMore {
+			matched = matched[:homeLimit]
+		}
+		return c.Render("index", pageData(lang, title, path, fiber.Map{
+			"Kaizen": kaizenFor(c, lang, time.Now()), "Section": path, "HasMore": hasMore, "Entries": h.entries(c, matched, lang), "Picks": authorPicks(posts, lang, 0),
+		}))
 	}
 }
 
@@ -387,97 +430,20 @@ func (h *PostHandler) PagePostDetail(lang *i18n.Lang) fiber.Handler {
 		}
 
 		local := localize(post, lang)
+		local.Author = h.owner.AuthorOf(post)
+		local.Stats, local.IsOwner = h.statsOf(c, post.ID)[post.ID], isAdmin
 		posts, err := h.postUseCase.Fetch("")
 		if err != nil {
 			return c.Status(500).SendString("Error database: " + err.Error())
 		}
 
 		return c.Render("post", pageData(lang, local.Title, fmt.Sprintf("/post?id=%d", post.ID), fiber.Map{
-			"Post":    local,
-			"Picks":   authorPicks(posts, lang, post.ID),
-			"IsAdmin": isAdmin,
+			"Post":     local,
+			"Picks":    authorPicks(posts, lang, post.ID),
+			"IsAdmin":  isAdmin,
+			"Comments": h.commentsOf(post.ID, lang),
 		}))
 	}
-}
-
-func (h *PostHandler) PageProfile(c *fiber.Ctx) error {
-	targetID := c.QueryInt("id")
-	myID := h.getMyUserID(c)
-
-	if targetID == 0 {
-		if myID != 0 {
-			targetID = myID
-		} else {
-			return c.Redirect("/login")
-		}
-	}
-
-	posts, err := h.postUseCase.FetchByUserID(targetID)
-	if err != nil {
-		return c.Status(500).SendString("Error: " + err.Error())
-	}
-
-	var profileUser domain.User
-	if len(posts) > 0 {
-		profileUser = posts[0].User
-	} else {
-		profileUser.Name = "Member"
-		profileUser.Avatar = "https://api.dicebear.com/9.x/micah/svg?seed=new"
-	}
-
-	isOwnProfile := (targetID == myID)
-
-	return c.Render("profile", fiber.Map{
-		"Posts":        posts,
-		"ProfileUser":  profileUser,
-		"IsOwnProfile": isOwnProfile,
-		"IsLoggedIn":   myID != 0,
-		"UserAvatar":   c.Cookies("avatar"),
-	})
-}
-
-// ==========================================
-// BOOKMARK HANDLERS
-// ==========================================
-
-func (h *PostHandler) ToggleBookmark(c *fiber.Ctx) error {
-	userID := h.getMyUserID(c)
-	if userID == 0 {
-		return c.Status(401).JSON(fiber.Map{"message": "Login dulu bro!"})
-	}
-
-	postID, _ := c.ParamsInt("id")
-
-	err := h.userUseCase.ToggleBookmark(userID, postID)
-	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"message": err.Error()})
-	}
-
-	return c.JSON(fiber.Map{"message": "Bookmark updated!"})
-}
-
-func (h *PostHandler) PageLibrary(c *fiber.Ctx) error {
-	userID := h.getMyUserID(c)
-	if userID == 0 {
-		return c.Redirect("/login")
-	}
-
-	bookmarks, err := h.userUseCase.GetBookmarks(userID)
-	if err != nil {
-		return c.Status(500).SendString("Error: " + err.Error())
-	}
-
-	// Di library, semua post otomatis adalah bookmark (IsBookmarked = true)
-	for i := range bookmarks {
-		bookmarks[i].IsBookmarked = true
-	}
-
-	// Render file template "library"
-	return c.Render("library", fiber.Map{
-		"Posts":      bookmarks,
-		"IsLoggedIn": true,
-		"UserAvatar": c.Cookies("avatar"),
-	})
 }
 
 // ==========================================

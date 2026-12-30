@@ -13,7 +13,7 @@
         <form class="write" method="post" action="{{ .Lang.Prefix }}/message" data-failed="{{ .T.MessageFailed }}" data-sent="{{ .T.MessageSent }}">
             <div class="papers">
                 <label class="paper">
-                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="11"/><use href="/static/icons.svg#plus" x="4" y="4" width="16" height="16"/></svg>
                     <textarea name="content" rows="1" maxlength="2000" required placeholder="{{ .T.MessagePlaceholder }}" aria-label="{{ .T.MessageTitle }}"></textarea>
                 </label>
             </div>
@@ -39,6 +39,9 @@
     </div>
 </aside>
 <script>
+    const inner = document.querySelector('.side-inner');
+    if (window.sticky && !inner.querySelector('.toc')) sticky(inner);
+
     const write = document.querySelector('.write');
     write.addEventListener('submit', async (e) => {
         e.preventDefault();

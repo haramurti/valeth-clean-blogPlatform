@@ -55,7 +55,7 @@ func (m *postgresPostRepository) FetchAll() ([]domain.Post, error) {
 func (m *postgresPostRepository) GetByID(id int) (domain.Post, error) {
 	var post domain.Post
 
-	err := m.Conn.First(&post, id).Error
+	err := m.Conn.Preload("User").First(&post, id).Error
 	return post, err
 }
 
@@ -74,6 +74,9 @@ func (m *postgresPostRepository) Delete(id int) error {
 			return err
 		}
 		if err := tx.Where("post_id = ?", id).Delete(&domain.Comment{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("post_id = ?", id).Delete(&domain.Reaction{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&domain.Post{}, id).Error

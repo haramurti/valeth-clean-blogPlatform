@@ -3,10 +3,12 @@ package http
 import (
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"valeth-clean-blogPlatform/internal/domain"
 	"valeth-clean-blogPlatform/internal/i18n"
@@ -14,6 +16,7 @@ import (
 	"valeth-clean-blogPlatform/internal/utils"
 
 	"github.com/gofiber/fiber/v2"
+	fiberutils "github.com/gofiber/fiber/v2/utils"
 )
 
 // ImageStorage dipenuhi infrastructure.SupabaseStorage
@@ -25,10 +28,11 @@ type AdminHandler struct {
 	postUseCase domain.PostUseCase
 	messages    domain.MessageRepository
 	storage     ImageStorage
+	owner       *OwnerProfile
 }
 
-func NewAdminHandler(app *fiber.App, u domain.PostUseCase, m domain.MessageRepository, s ImageStorage) {
-	h := &AdminHandler{postUseCase: u, messages: m, storage: s}
+func NewAdminHandler(app *fiber.App, u domain.PostUseCase, m domain.MessageRepository, s ImageStorage, owner *OwnerProfile) {
+	h := &AdminHandler{postUseCase: u, messages: m, storage: s, owner: owner}
 
 	admin := app.Group("/admin", middleware.AuthProtected, middleware.AdminOnly)
 	admin.Get("/", h.List)
@@ -40,6 +44,9 @@ func NewAdminHandler(app *fiber.App, u domain.PostUseCase, m domain.MessageRepos
 		"Tulisan udah diarsipin dan nggak tampil lagi di blog.", "Tulisan udah tampil lagi di blog."))
 	admin.Post("/feature/:id", h.toggle(func(p *domain.Post, on bool) { p.Featured = on },
 		"Tulisan masuk rekomendasi di sisi kanan blog.", "Tulisan udah nggak direkomendasiin."))
+	admin.Get("/profile", h.Profile)
+	admin.Post("/profile", h.UpdateProfile)
+	admin.Post("/grid/:key", h.UpdateGrid)
 	admin.Get("/messages", h.Messages)
 	admin.Post("/messages/delete/:id", h.DeleteMessage)
 	admin.Post("/delete/:id", h.Delete)
@@ -65,7 +72,7 @@ func groupForAdmin(posts []domain.Post) []adminGroup {
 	archived := adminGroup{Name: "Diarsipin"}
 	for _, p := range posts {
 		item := adminItem{Post: p, Excerpt: excerpt(p.Content, 80)}
-		if !utils.IsAdmin(int(p.UserID)) {
+		if !utils.IsOwner(int(p.UserID)) {
 			item.Author = p.User.Name
 		}
 		if p.Archived {
@@ -143,7 +150,7 @@ func (h *AdminHandler) renderForm(c *fiber.Ctx, post domain.Post, problem string
 }
 
 func (h *AdminHandler) New(c *fiber.Ctx) error {
-	return h.renderForm(c, domain.Post{}, "")
+	return h.renderForm(c, domain.Post{Journal: c.Query("section") == "journal"}, "")
 }
 
 func (h *AdminHandler) Create(c *fiber.Ctx) error {
@@ -250,6 +257,7 @@ func backToPost(c *fiber.Ctx, post domain.Post, notice string) error {
 // fillFromForm ngisi post dari form dan balikin pesan kalau ada yang salah
 func (h *AdminHandler) fillFromForm(c *fiber.Ctx, post *domain.Post) string {
 	post.Title = strings.TrimSpace(c.FormValue("title"))
+	post.Journal = c.FormValue("section") == "journal"
 	post.Category = strings.TrimSpace(c.FormValue("category"))
 	post.Tags = parseTags(c.FormValue("tags"))
 	// Browser ngirim baris baru sebagai CRLF
@@ -265,33 +273,127 @@ func (h *AdminHandler) fillFromForm(c *fiber.Ctx, post *domain.Post) string {
 		post.Image = ""
 	}
 
-	header, err := c.FormFile("image")
+	imageURL, problem := h.uploadImage(c, "image", "posts", fmt.Sprintf("post-%d", post.UserID))
+	if imageURL != "" {
+		post.Image = imageURL
+	}
+	return problem
+}
+
+// uploadImage balikin URL kosong kalau nggak ada foto yang dikirim
+func (h *AdminHandler) uploadImage(c *fiber.Ctx, field, bucket, prefix string) (imageURL, problem string) {
+	header, err := c.FormFile(field)
 	if err != nil || header.Size == 0 {
-		return ""
+		return "", ""
 	}
 	file, err := header.Open()
 	if err != nil {
-		return "Fotonya nggak bisa dibaca."
+		return "", "Fotonya nggak bisa dibaca."
 	}
 	defer file.Close()
 	data, err := io.ReadAll(file)
 	if err != nil {
-		return "Fotonya nggak bisa dibaca."
+		return "", "Fotonya nggak bisa dibaca."
 	}
 
 	// Jenis file dicek dari isinya, bukan dari nama yang dikirim browser
 	contentType := http.DetectContentType(data)
 	ext, ok := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}[contentType]
 	if !ok {
-		return "Foto harus JPG, PNG, WEBP, atau GIF."
+		return "", "Foto harus JPG, PNG, WEBP, atau GIF."
 	}
-	name := fmt.Sprintf("post-%d-%d%s", post.UserID, time.Now().UnixNano(), ext)
-	imageURL, err := h.storage.UploadFile(data, name, contentType, "posts")
+	imageURL, err = h.storage.UploadFile(data, fmt.Sprintf("%s-%d%s", prefix, time.Now().UnixNano(), ext), contentType, bucket)
 	if err != nil {
-		return "Gagal upload foto: " + err.Error()
+		return "", "Gagal upload foto: " + err.Error()
 	}
-	post.Image = imageURL
-	return ""
+	return imageURL, ""
+}
+
+func (h *AdminHandler) renderProfile(c *fiber.Ctx, profile domain.User, problem string) error {
+	posts, err := h.postUseCase.FetchAll()
+	if err != nil {
+		return c.Status(500).SendString("Error database: " + err.Error())
+	}
+	if problem != "" {
+		c.Status(fiber.StatusUnprocessableEntity)
+	}
+	return h.render(c, "profile", "Profil", posts, fiber.Map{"Profile": profile, "Post": domain.Post{}, "Problem": problem})
+}
+
+func (h *AdminHandler) Profile(c *fiber.Ctx) error {
+	return h.renderProfile(c, h.owner.Get(), "")
+}
+
+func (h *AdminHandler) UpdateProfile(c *fiber.Ctx) error {
+	profile := h.owner.Get()
+	profile.Name = strings.TrimSpace(c.FormValue("name"))
+	profile.Bio = strings.TrimSpace(strings.ReplaceAll(c.FormValue("bio"), "\r\n", "\n"))
+	if profile.Name == "" {
+		return h.renderProfile(c, profile, "Namanya belum diisi.")
+	}
+	avatar, problem := h.uploadImage(c, "avatar", "avatars", fmt.Sprintf("avatar-%d", utils.AdminID()))
+	if problem != "" {
+		return h.renderProfile(c, profile, problem)
+	}
+	if avatar != "" {
+		profile.Avatar = avatar
+	}
+	if err := h.owner.Update(func(u *domain.User) {
+		u.Name, u.Bio, u.Avatar = profile.Name, profile.Bio, profile.Avatar
+	}); err != nil {
+		return h.renderProfile(c, profile, "Gagal nyimpen: "+err.Error())
+	}
+	return c.Redirect("/admin/profile?notice="+url.QueryEscape("Profil udah disimpen."), fiber.StatusSeeOther)
+}
+
+// UpdateGrid cuma ngubah bagian yang dikirim: foto, teks, atau dikosongin semua
+func (h *AdminHandler) UpdateGrid(c *fiber.Ctx) error {
+	fail := func(status int, message string) error {
+		return c.Status(status).JSON(fiber.Map{"error": message})
+	}
+	key := fiberutils.CopyString(c.Params("key"))
+	if !domain.IsGridKey(key) {
+		return fail(fiber.StatusNotFound, "Kotaknya nggak ada.")
+	}
+	form, err := c.MultipartForm()
+	if err != nil {
+		return fail(fiber.StatusBadRequest, "Datanya nggak kebaca.")
+	}
+	text, hasText := form.Value["text"]
+	if hasText && utf8.RuneCountInString(text[0]) > 40 {
+		return fail(fiber.StatusUnprocessableEntity, "Teksnya maksimal 40 huruf.")
+	}
+	image, problem := h.uploadImage(c, "image", "avatars", "grid-"+key)
+	if problem != "" {
+		return fail(fiber.StatusUnprocessableEntity, problem)
+	}
+
+	var saved domain.GridCell
+	err = h.owner.Update(func(u *domain.User) {
+		// Map lama masih bisa dibaca halaman lain, jadi disalin dulu
+		grid := map[string]domain.GridCell{}
+		maps.Copy(grid, u.Grid)
+		cell := grid[key]
+		if c.FormValue("clear") != "" {
+			cell = domain.GridCell{}
+		}
+		if hasText {
+			cell.Text = strings.TrimSpace(text[0])
+		}
+		if image != "" {
+			cell.Image = image
+		}
+		grid[key] = cell
+		u.Grid = grid
+		saved = cell
+		if key == domain.GridCenter && saved.Image == "" {
+			saved.Image = u.Avatar
+		}
+	})
+	if err != nil {
+		return fail(fiber.StatusInternalServerError, "Gagal nyimpen ke database.")
+	}
+	return c.JSON(fiber.Map{"image": saved.Image, "text": saved.Text})
 }
 
 func parseTags(raw string) domain.StringArray {

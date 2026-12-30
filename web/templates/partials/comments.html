@@ -1,0 +1,24 @@
+<section id="comments" class="comments" lang="{{ .Lang.Tag }}">
+    <h2>{{ .T.Comments }} ({{ len .Comments }})</h2>
+    <form method="post" action="{{ .Lang.Prefix }}/comment">
+        <input type="hidden" name="post_id" value="{{ .Post.ID }}">
+        <textarea name="content" rows="3" maxlength="2000" required placeholder="{{ .T.CommentPlaceholder }}" aria-label="{{ .T.CommentPlaceholder }}"></textarea>
+        <div>
+            {{ if not .IsOwner }}<input name="name" maxlength="60" placeholder="{{ .T.MessageName }}" aria-label="{{ .T.MessageName }}" autocomplete="off">{{ end }}
+            <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <button class="primary">{{ .T.MessageSend }}</button>
+        </div>
+    </form>
+    {{ range .Comments }}
+    <article>
+        <p class="byline">{{ template "partials/avatar" .Author }}<span><b>{{ .Author.Name }}</b> · <time datetime="{{ .CreatedAt.Format "2006-01-02" }}">{{ .CreatedAt.Format "2006-01-02" }}</time></span></p>
+        <p class="text">{{ .Content }}</p>
+        {{ if $.IsOwner }}
+        <form method="post" action="/admin/comments/delete/{{ .ID }}" onsubmit="return confirm({{ $.T.DeleteConfirm }})">
+            <input type="hidden" name="post_id" value="{{ $.Post.ID }}">
+            <button class="delete">{{ $.T.Delete }}</button>
+        </form>
+        {{ end }}
+    </article>
+    {{ end }}
+</section>

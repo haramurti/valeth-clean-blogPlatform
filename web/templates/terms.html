@@ -5,13 +5,17 @@
 </head>
 <body>
     {{ template "partials/header" . }}
-    <main>
+    <main class="with-side">
+        <div class="column">
         <h1>{{ .Heading }}</h1>
         <ul class="terms">
             {{ range .Terms }}<li><a href="{{ .URL }}">{{ .Name }}</a> <span>{{ .Count }}</span></li>
             {{ end }}
         </ul>
         {{ if not .Terms }}<p class="meta">{{ .T.Empty }}</p>{{ end }}
+        </div>
+        {{ template "partials/left" . }}
+        {{ template "partials/side" . }}
     </main>
 </body>
 </html>

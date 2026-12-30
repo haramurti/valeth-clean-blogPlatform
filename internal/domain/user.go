@@ -11,7 +11,10 @@ type User struct {
 	Name     string  `json:"name"`
 	Avatar   string  `json:"avatar"` // URL foto profil Google
 
-	Password string `json:"-"`
+	Bio string `json:"-" gorm:"type:text;not null;default:''"`
+	// Grid disimpen sebagai JSON, kuncinya dari gridSlots
+	Grid     map[string]GridCell `json:"-" gorm:"type:text;serializer:json"`
+	Password string              `json:"-"`
 
 	CreatedAt time.Time `json:"created_at"`
 

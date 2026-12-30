@@ -21,13 +21,15 @@ func NewDatabase() (*gorm.DB, error) {
 		return nil, err
 	}
 
-	err = db.AutoMigrate(&domain.User{}, &domain.Post{}, &domain.Comment{}, &domain.Message{})
+	err = db.AutoMigrate(&domain.User{}, &domain.Post{}, &domain.Comment{}, &domain.Message{}, &domain.Vote{}, &domain.Reaction{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %v", err)
 	}
 	// Supabase buka tabel public lewat API-nya. RLS nutup jalur itu, server ini tetap bisa baca karena pemilik tabelnya.
-	if err := db.Exec("ALTER TABLE visitor_messages ENABLE ROW LEVEL SECURITY").Error; err != nil {
-		return nil, fmt.Errorf("gagal ngunci tabel pesan: %w", err)
+	for _, table := range []string{"visitor_messages", "profile_votes", "post_reactions"} {
+		if err := db.Exec("ALTER TABLE " + table + " ENABLE ROW LEVEL SECURITY").Error; err != nil {
+			return nil, fmt.Errorf("gagal ngunci tabel %s: %w", table, err)
+		}
 	}
 
 	return db, nil

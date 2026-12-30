@@ -1,0 +1,66 @@
+<aside class="left">
+<div class="left-inner">
+{{ with .Profile }}{{ if .ID }}
+<section class="portrait" aria-label="{{ $.T.About }}">
+    <ul class="me-grid">
+        {{ range .GridSlots }}<li class="cell{{ if eq .Key "me" }} center{{ end }}">
+            {{- if .Image }}<img src="{{ .Image }}" alt="{{ if eq .Key "me" }}{{ $.Profile.Name }}{{ else }}{{ .Label }}{{ end }}">{{ if ne .Key "me" }}<span class="cap">{{ or .Text .Label }}</span>{{ end }}
+            {{- else if .Text }}<small>{{ .Label }}</small><b>{{ .Text }}</b>
+            {{- else if ne .Key "me" }}<span>{{ .Label }}</span>{{ end -}}
+        </li>
+        {{ end }}
+    </ul>
+</section>
+{{ end }}{{ end }}
+{{ template "partials/nav" . }}
+{{ with .Profile }}{{ if .ID }}
+<section class="agree">
+    <form class="votes" method="post" action="/vote" data-failed="{{ $.T.VoteFailed }}">
+        <p>{{ $.T.VoteTitle }}</p>
+        <button name="value" value="1" title="{{ $.T.VoteUp }}" aria-label="{{ $.T.VoteUp }}" aria-pressed="{{ eq $.MyVote "1" }}">
+            <svg class="up" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#dislike"/></svg>
+            <span>{{ $.Votes.Up }}</span>
+        </button>
+        <button name="value" value="-1" title="{{ $.T.VoteDown }}" aria-label="{{ $.T.VoteDown }}" aria-pressed="{{ eq $.MyVote "-1" }}">
+            <svg width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#dislike"/></svg>
+            <span>{{ $.Votes.Down }}</span>
+        </button>
+        <span class="meta" role="status"></span>
+    </form>
+    {{ if $.IsOwner }}<a class="meta" href="/admin/profile#kotak">{{ $.T.EditGrid }}</a>{{ end }}
+</section>
+{{ end }}{{ end }}
+</div>
+</aside>
+<script>
+    // Kolom yang lebih tinggi dari layar ikut di-scroll dulu, baru nempel di ujung bawahnya
+    window.sticky = (inner) => {
+        const stick = () => { inner.style.top = Math.min(document.querySelector('.site-header').offsetHeight + 24, innerHeight - inner.offsetHeight - 24) + 'px'; };
+        new ResizeObserver(stick).observe(inner);
+        addEventListener('resize', stick);
+    };
+    sticky(document.querySelector('.left-inner'));
+
+    const votes = document.querySelector('.votes');
+    if (votes) votes.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const buttons = [...votes.querySelectorAll('button')];
+        const status = votes.querySelector('[role=status]');
+        // Pencet pilihan yang sama lagi = batal
+        const value = e.submitter.getAttribute('aria-pressed') === 'true' ? '0' : e.submitter.value;
+        status.textContent = '';
+        buttons.forEach((b) => b.disabled = true);
+        try {
+            const res = await fetch(votes.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams({ value }) });
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            buttons.forEach((b) => {
+                b.setAttribute('aria-pressed', b.value === data.mine);
+                b.querySelector('span').textContent = b.value === '1' ? data.up : data.down;
+            });
+        } catch {
+            status.textContent = votes.dataset.failed;
+        }
+        buttons.forEach((b) => b.disabled = false);
+    });
+</script>

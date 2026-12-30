@@ -1,0 +1,13 @@
+{{ with .Kaizen }}
+<aside class="kaizen" aria-label="{{ $.T.Kaizen }}">
+    <p><b>{{ $.T.Kaizen }}</b> <span>{{ .Text }}</span></p>
+    <button type="button" data-day="{{ .Day }}" title="{{ $.T.Close }}" aria-label="{{ $.T.Close }}"><svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#close"/></svg></button>
+</aside>
+<script>
+    // Ditutup buat hari ini aja, besok muncul lagi dengan kalimat baru
+    document.querySelector('.kaizen button').addEventListener('click', (e) => {
+        document.cookie = 'kaizen_closed=' + e.currentTarget.dataset.day + '; path=/; max-age=86400; samesite=lax';
+        e.currentTarget.closest('.kaizen').remove();
+    });
+</script>
+{{ end }}

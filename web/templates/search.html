@@ -5,7 +5,8 @@
 </head>
 <body>
     {{ template "partials/header" . }}
-    <main>
+    <main class="with-side">
+        <div class="column">
         <h1>{{ .T.Search }}</h1>
         <form class="search" action="{{ .Lang.Prefix }}/search" role="search">
             <input type="search" name="q" value="{{ .Query }}" placeholder="{{ .T.SearchPlaceholder }}" aria-label="{{ .T.SearchPlaceholder }}">
@@ -13,6 +14,9 @@
         </form>
         {{ template "partials/years" . }}
         {{ if and .Query (not .Years) }}<p class="meta">{{ .T.NoResults }}</p>{{ end }}
+        </div>
+        {{ template "partials/left" . }}
+        {{ template "partials/side" . }}
     </main>
 </body>
 </html>

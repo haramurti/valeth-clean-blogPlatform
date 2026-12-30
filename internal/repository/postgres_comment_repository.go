@@ -24,3 +24,7 @@ func (r *postgresCommentRepository) GetByPostID(postID int) ([]domain.Comment, e
 	err := r.Conn.Preload("User").Where("post_id = ? AND post_id NOT IN (SELECT id FROM posts WHERE archived)", postID).Order("created_at desc").Find(&comments).Error
 	return comments, err
 }
+
+func (r *postgresCommentRepository) Delete(id int) error {
+	return r.Conn.Delete(&domain.Comment{}, id).Error
+}

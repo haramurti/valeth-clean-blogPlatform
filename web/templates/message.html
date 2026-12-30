@@ -5,9 +5,12 @@
 </head>
 <body>
     {{ template "partials/header" . }}
-    <main>
+    <main class="with-side">
+        <div class="column">
         <h1>{{ .Result }}</h1>
         <p><a href="{{ .Lang.Prefix }}/">{{ .T.Home }}</a></p>
+        </div>
+        {{ template "partials/left" . }}
     </main>
 </body>
 </html>

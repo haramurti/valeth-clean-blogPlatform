@@ -1,0 +1,136 @@
+<section id="kotak" class="inbox grid-editor">
+    <h2>Kotak profil di blog</h2>
+    <p class="meta">Klik satu kotak, terus tempel foto atau teksnya pakai Cmd+V. Bisa juga tarik foto ke kotaknya. Buat mbti, tempel aja hasil tesnya. Langsung kesimpen.</p>
+    <div class="grid-tools">
+        <div class="me-grid">
+            {{ range .Profile.GridSlots }}<button type="button" class="cell{{ if eq .Key "me" }} center{{ end }}" data-key="{{ .Key }}" data-label="{{ .Label }}" data-image="{{ .Image }}" data-text="{{ .Text }}" aria-pressed="false"></button>
+            {{ end }}
+        </div>
+        <fieldset class="details" disabled>
+            <legend>Pilih kotak dulu</legend>
+            <label>Foto <input type="file" accept="image/*"></label>
+            <label class="cell-text">Teks, boleh kosong <input name="text" maxlength="40" autocomplete="off"></label>
+            <button type="button" class="link">Kosongin kotak ini</button>
+            <p class="meta" role="status"></p>
+        </fieldset>
+    </div>
+</section>
+<script>
+    const editor = document.querySelector('.grid-editor');
+    const cells = [...editor.querySelectorAll('.cell')];
+    const tools = editor.querySelector('fieldset');
+    const file = tools.querySelector('[type=file]');
+    const text = tools.querySelector('[name=text]');
+    const status = tools.querySelector('[role=status]');
+    let current = null;
+
+    const make = (tag, content, className = '') => Object.assign(document.createElement(tag), { textContent: content, className });
+    const draw = (cell) => {
+        const { label, image, text } = cell.dataset;
+        const center = cell.dataset.key === 'me';
+        if (image) {
+            const img = make('img', '');
+            img.src = image;
+            img.alt = label;
+            cell.replaceChildren(img, ...(center ? [] : [make('span', text || label, 'cap')]));
+        } else if (text) {
+            cell.replaceChildren(make('small', label), make('b', text));
+        } else {
+            cell.replaceChildren(make('span', label));
+        }
+    };
+    const choose = (cell) => {
+        current = cell;
+        cells.forEach((c) => c.setAttribute('aria-pressed', c === cell));
+        tools.disabled = false;
+        tools.querySelector('legend').textContent = cell.dataset.label;
+        tools.querySelector('.cell-text').hidden = cell.dataset.key === 'me';
+        text.value = cell.dataset.text;
+        file.value = '';
+        status.textContent = '';
+    };
+
+    // Dipotong kotak dan dikecilin dulu, biar blognya tetap enteng
+    const shrink = async (blob, max) => {
+        const img = new Image();
+        img.src = URL.createObjectURL(blob);
+        try {
+            await img.decode();
+        } catch {
+            throw new Error('Fotonya nggak bisa dibaca.');
+        } finally {
+            URL.revokeObjectURL(img.src);
+        }
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = Math.min(side, max);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#191b1d';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+        return new Promise((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error('Fotonya nggak bisa diolah.')), 'image/jpeg', 0.88));
+    };
+    // Satu-satu, biar simpanan lama nggak nimpa yang baru
+    let queue = Promise.resolve();
+    const save = (cell, fill) => queue = queue.then(() => send(cell, fill));
+    const send = async (cell, fill) => {
+        const say = (message) => { if (cell === current) status.textContent = message; };
+        say('Nyimpen...');
+        try {
+            const body = new FormData();
+            await fill(body);
+            const res = await fetch('/admin/grid/' + cell.dataset.key, { method: 'POST', body });
+            if (res.redirected) throw new Error('Sesi login abis. Masuk lagi dulu.');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+            cell.dataset.image = data.image;
+            cell.dataset.text = data.text;
+            draw(cell);
+            if (cell === current) text.value = data.text;
+            say('Udah disimpen.');
+        } catch (e) {
+            say('Gagal: ' + e.message);
+        }
+    };
+    const savePhoto = (cell, blob) => save(cell, async (body) => {
+        body.append('image', await shrink(blob, cell.dataset.key === 'me' ? 900 : 480), 'foto.jpg');
+    });
+    const photoIn = (data) => [...data.files].find((f) => f.type.startsWith('image/'));
+
+    cells.forEach((cell) => {
+        draw(cell);
+        cell.addEventListener('click', () => choose(cell));
+        cell.addEventListener('dragover', (e) => e.preventDefault());
+        cell.addEventListener('drop', (e) => {
+            e.preventDefault();
+            choose(cell);
+            const photo = photoIn(e.dataTransfer);
+            if (photo) savePhoto(cell, photo);
+            else status.textContent = 'Itu bukan file foto.';
+        });
+    });
+    addEventListener('paste', (e) => {
+        if (!current) return;
+        const photo = photoIn(e.clipboardData);
+        if (photo) {
+            e.preventDefault();
+            savePhoto(current, photo);
+            return;
+        }
+        // Teks yang ditempel di kolom isian biar jalan kayak biasa
+        if (e.target.closest?.('input, textarea') || current.dataset.key === 'me') return;
+        let value = e.clipboardData.getData('text/plain').replace(/\s+/g, ' ').trim();
+        if (!value) return;
+        e.preventDefault();
+        // Hasil tes biasanya panjang atau berupa link, yang diambil cuma tipenya
+        if (current.dataset.key === 'mbti') value = value.match(/(?<![a-z])[ie][ns][tf][jp](-[at])?(?![a-z])/i)?.[0].toUpperCase() ?? value;
+        if ([...value].length > 40) {
+            status.textContent = 'Teksnya kepanjangan, maksimal 40 huruf.';
+            return;
+        }
+        save(current, (body) => body.append('text', value));
+    });
+    file.addEventListener('change', () => file.files[0] && savePhoto(current, file.files[0]));
+    text.addEventListener('change', () => { const value = text.value; save(current, (body) => body.append('text', value)); });
+    tools.querySelector('.link').addEventListener('click', () => save(current, (body) => body.append('clear', '1')));
+</script>
