@@ -18,7 +18,10 @@ type Text struct {
 	NoResults, AboutBody, AboutCode          string
 	Words, Minutes                           string // format, isinya satu angka
 	Untranslated                             string
-	Delete, DeleteConfirm, DeleteFailed      string
+	Contents, Popular, Recommended           string
+	MessageTitle, MessagePlaceholder         string
+	MessageName, MessageSend                 string
+	MessageSent, MessageFailed               string
 }
 
 // Translation adalah versi terjemahan satu tulisan
@@ -46,7 +49,7 @@ var Languages = []*Lang{
 			Uncategorized: "Tanpa kategori", SearchPlaceholder: "Cari tulisan", NoResults: "Nggak ketemu.",
 			AboutBody: "Halo, gua Neval. Di sini gua nulis jurnal, cerita sehari-hari, dan catatan soal ngoding.", AboutCode: "Kode blog ini di GitHub",
 			Words: "%d kata", Minutes: "%d menit baca",
-			Delete: "Hapus tulisan", DeleteConfirm: "Yakin mau hapus tulisan ini? Gak bisa balik lho.", DeleteFailed: "Gagal hapus: ",
+			Contents: "Daftar isi", Popular: "Cho Chang's Most Popular", Recommended: "Recommended by author", MessageTitle: "Tulis apa aja buat Cho Chang", MessagePlaceholder: "Just start writing", MessageName: "Nama, boleh kosong", MessageSend: "Kirim", MessageSent: "Udah kekirim, makasih!", MessageFailed: "Gagal ngirim. Coba lagi nanti ya.",
 		},
 	},
 	{
@@ -57,7 +60,7 @@ var Languages = []*Lang{
 			Uncategorized: "Uncategorized", SearchPlaceholder: "Search posts", NoResults: "Nothing found.",
 			AboutBody: "Hi, I'm Neval. This is where I write my journal, everyday stories, and notes about coding.", AboutCode: "This blog's code on GitHub",
 			Words: "%d words", Minutes: "%d min read", Untranslated: "This post hasn't been translated yet. Here is the original.",
-			Delete: "Delete post", DeleteConfirm: "Delete this post? This can't be undone.", DeleteFailed: "Couldn't delete: ",
+			Contents: "Contents", Popular: "Cho Chang's Most Popular", Recommended: "Recommended by author", MessageTitle: "Write anything to Cho Chang", MessagePlaceholder: "Just start writing", MessageName: "Name, optional", MessageSend: "Send", MessageSent: "Sent, thank you!", MessageFailed: "Couldn't send. Please try again later.",
 		},
 		Posts: mustLoad("en"),
 	},
@@ -69,7 +72,7 @@ var Languages = []*Lang{
 			Uncategorized: "未分类", SearchPlaceholder: "搜索文章", NoResults: "没有找到相关文章。",
 			AboutBody: "你好，我是 Neval。我在这里写日记、日常故事和编程笔记。", AboutCode: "本站源代码（GitHub）",
 			Words: "%d 字", Minutes: "阅读约 %d 分钟", Untranslated: "本文尚未翻译，以下为原文。",
-			Delete: "删除文章", DeleteConfirm: "确定要删除这篇文章吗？删除后无法恢复。", DeleteFailed: "删除失败：",
+			Contents: "目录", Popular: "Cho Chang 最受欢迎", Recommended: "作者推荐", MessageTitle: "给 Cho Chang 写点什么", MessagePlaceholder: "随便写点什么", MessageName: "名字（可不填）", MessageSend: "发送", MessageSent: "已发送，谢谢！", MessageFailed: "发送失败，请稍后再试。",
 		},
 		Posts: mustLoad("zh"),
 	},
@@ -81,7 +84,7 @@ var Languages = []*Lang{
 			Uncategorized: "未分類", SearchPlaceholder: "記事を検索", NoResults: "見つかりませんでした。",
 			AboutBody: "こんにちは、Neval です。ここには日記や日々の出来事、プログラミングのメモを書いています。", AboutCode: "このブログのソースコード（GitHub）",
 			Words: "%d 文字", Minutes: "約 %d 分で読めます", Untranslated: "この記事はまだ翻訳されていません。以下は原文です。",
-			Delete: "記事を削除", DeleteConfirm: "この記事を削除しますか？元に戻せません。", DeleteFailed: "削除に失敗しました：",
+			Contents: "目次", Popular: "Cho Chang の人気記事", Recommended: "著者のおすすめ", MessageTitle: "Cho Chang に何でも書いてください", MessagePlaceholder: "とりあえず書いてみる", MessageName: "名前（任意）", MessageSend: "送信", MessageSent: "送信しました。ありがとうございます！", MessageFailed: "送信できませんでした。後でもう一度お試しください。",
 		},
 		Posts: mustLoad("ja"),
 	},

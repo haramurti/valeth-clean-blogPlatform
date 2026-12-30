@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="{{ .Lang.Tag }}">
+<head>
+    {{ template "partials/head" . }}
+</head>
+<body>
+    {{ template "partials/header" . }}
+    <main>
+        <h1>{{ .Result }}</h1>
+        <p><a href="{{ .Lang.Prefix }}/">{{ .T.Home }}</a></p>
+    </main>
+</body>
+</html>

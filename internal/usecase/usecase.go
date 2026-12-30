@@ -24,6 +24,10 @@ func (u *postUseCase) Fetch(search string) ([]domain.Post, error) {
 	return u.postRepo.Fetch(search)
 }
 
+func (u *postUseCase) FetchAll() ([]domain.Post, error) {
+	return u.postRepo.FetchAll()
+}
+
 // 2. GetByID (Udah dibahas)
 func (u *postUseCase) GetByID(id int) (domain.Post, error) {
 	return u.postRepo.GetByID(id)

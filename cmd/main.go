@@ -65,7 +65,9 @@ func main() {
 	httpDelivery.NewPostHandler(app, postUseCase, userUseCase, supabaseStorage)
 
 	// Admin Handler
-	httpDelivery.NewAdminHandler(app, postUseCase, supabaseStorage)
+	messageRepo := repository.NewPostgresMessageRepository(db)
+	httpDelivery.NewAdminHandler(app, postUseCase, messageRepo, supabaseStorage)
+	httpDelivery.NewMessageHandler(app, messageRepo)
 
 	//handler comment
 	commentRepo := repository.NewPostgresCommentRepository(db)

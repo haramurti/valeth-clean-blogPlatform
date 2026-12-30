@@ -1,0 +1,70 @@
+<aside class="side" lang="{{ .Lang.Tag }}">
+    <div class="side-inner">
+        {{ with .Post }}{{ if .Body.Headings }}
+        <nav class="toc" aria-label="{{ $.T.Contents }}">
+            <h2>{{ $.T.Contents }}</h2>
+            <ul>
+                {{ range .Body.Headings }}<li class="depth-{{ .Depth }}"><a href="#{{ .ID }}">{{ .Text }}</a></li>
+                {{ end }}
+            </ul>
+        </nav>
+        {{ end }}{{ end }}
+
+        <form class="write" method="post" action="{{ .Lang.Prefix }}/message" data-failed="{{ .T.MessageFailed }}" data-sent="{{ .T.MessageSent }}">
+            <div class="papers">
+                <label class="paper">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M12 7v10M7 12h10"/></svg>
+                    <textarea name="content" rows="1" maxlength="2000" required placeholder="{{ .T.MessagePlaceholder }}" aria-label="{{ .T.MessageTitle }}"></textarea>
+                </label>
+            </div>
+            <div class="write-body">
+                <h2>{{ .T.MessageTitle }}</h2>
+                <input name="name" maxlength="60" placeholder="{{ .T.MessageName }}" aria-label="{{ .T.MessageName }}" autocomplete="off">
+                <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <button class="primary">{{ .T.MessageSend }}</button>
+                <p class="meta" role="status"></p>
+            </div>
+        </form>
+
+        {{ if .Picks }}
+        <section class="picks">
+            <h2>{{ .T.Popular }}</h2>
+            <p class="meta">{{ .T.Recommended }}</p>
+            <ul>
+                {{ range .Picks }}<li><a href="{{ $.Lang.Prefix }}/post?id={{ .ID }}">{{ .Title }}</a> <time class="meta">{{ .CreatedAt.Format "2006-01-02" }}</time></li>
+                {{ end }}
+            </ul>
+        </section>
+        {{ end }}
+    </div>
+</aside>
+<script>
+    const write = document.querySelector('.write');
+    write.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = write.querySelector('button');
+        const status = write.querySelector('[role=status]');
+        button.disabled = true;
+        status.textContent = '';
+        try {
+            const res = await fetch(write.action, { method: 'POST', body: new FormData(write) });
+            if (!res.ok) throw new Error(res.status);
+            write.reset();
+            status.textContent = write.dataset.sent;
+        } catch {
+            status.textContent = write.dataset.failed;
+        }
+        button.disabled = false;
+    });
+
+    // Tandain bagian yang lagi dibaca di daftar isi
+    const links = [...document.querySelectorAll('.toc a')];
+    if (links.length) {
+        const mark = () => {
+            const passed = links.filter((a) => document.getElementById(a.hash.slice(1)).getBoundingClientRect().top < 120);
+            links.forEach((a) => a.toggleAttribute('aria-current', a === passed.at(-1)));
+        };
+        addEventListener('scroll', mark, { passive: true });
+        mark();
+    }
+</script>

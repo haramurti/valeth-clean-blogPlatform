@@ -3,6 +3,7 @@ package http
 import (
 	"cmp"
 	"fmt"
+	"html/template"
 	"net/url"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"valeth-clean-blogPlatform/internal/domain"
 	"valeth-clean-blogPlatform/internal/i18n"
 	"valeth-clean-blogPlatform/internal/infrastructure"
+	"valeth-clean-blogPlatform/internal/markdown"
 	"valeth-clean-blogPlatform/internal/middleware"
 	"valeth-clean-blogPlatform/internal/utils"
 
@@ -80,7 +82,7 @@ func (h *PostHandler) GetByID(c *fiber.Ctx) error {
 	}
 
 	post, err := h.postUseCase.GetByID(id)
-	if err != nil {
+	if err != nil || (post.Archived && !utils.IsAdmin(h.getMyUserID(c))) {
 		return c.Status(404).JSON(fiber.Map{"message": "Post tidak ditemukan"})
 	}
 
@@ -142,6 +144,7 @@ func groupByYear(posts []domain.Post) []yearGroup {
 const (
 	siteName       = "Cho Chang"
 	homeLimit      = 10
+	picksLimit     = 5
 	wordsPerMinute = 200
 	charsPerMinute = 400 // buat huruf Mandarin dan Jepang
 )
@@ -153,6 +156,7 @@ type localizedPost struct {
 	Words      string
 	Minutes    string
 	Excerpt    string
+	Body       markdown.Document
 }
 
 func localize(p domain.Post, lang *i18n.Lang) localizedPost {
@@ -160,13 +164,19 @@ func localize(p domain.Post, lang *i18n.Lang) localizedPost {
 	if ok {
 		p.Title, p.Content = tr.Title, tr.Content
 	}
-	words, minutes := readingStats(p.Content)
+	body, err := markdown.Render(p.Content)
+	if err != nil {
+		// Mending tampil polos daripada halamannya error
+		body = markdown.Document{HTML: template.HTML(template.HTMLEscapeString(p.Content)), Plain: p.Content}
+	}
+	words, minutes := readingStats(body.Plain)
 	return localizedPost{
 		Post:       p,
 		Translated: ok || lang.Posts == nil,
 		Words:      fmt.Sprintf(lang.Text.Words, words),
 		Minutes:    fmt.Sprintf(lang.Text.Minutes, minutes),
-		Excerpt:    excerpt(p.Content, lang.ExcerptLength),
+		Excerpt:    excerpt(body.Plain, lang.ExcerptLength),
+		Body:       body,
 	}
 }
 
@@ -232,6 +242,7 @@ func (h *PostHandler) PageHome(lang *i18n.Lang) fiber.Handler {
 			return c.Status(500).SendString("Error database: " + err.Error())
 		}
 
+		picks := authorPicks(posts, lang, 0)
 		hasMore := len(posts) > homeLimit
 		if hasMore {
 			posts = posts[:homeLimit]
@@ -241,8 +252,19 @@ func (h *PostHandler) PageHome(lang *i18n.Lang) fiber.Handler {
 			entries = append(entries, localize(p, lang))
 		}
 
-		return c.Render("index", pageData(lang, siteName, "/", fiber.Map{"Entries": entries, "HasMore": hasMore}))
+		return c.Render("index", pageData(lang, siteName, "/", fiber.Map{"Entries": entries, "HasMore": hasMore, "Picks": picks}))
 	}
+}
+
+// authorPicks ngambil tulisan pilihan penulis, kecuali yang lagi dibaca
+func authorPicks(posts []domain.Post, lang *i18n.Lang, currentID uint) []domain.Post {
+	var picks []domain.Post
+	for _, p := range posts {
+		if p.Featured && !p.Archived && p.ID != currentID && len(picks) < picksLimit {
+			picks = append(picks, localize(p, lang).Post)
+		}
+	}
+	return picks
 }
 
 func (h *PostHandler) PageArchive(lang *i18n.Lang) fiber.Handler {
@@ -359,15 +381,21 @@ func (h *PostHandler) PageSearch(lang *i18n.Lang) fiber.Handler {
 func (h *PostHandler) PagePostDetail(lang *i18n.Lang) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		post, err := h.postUseCase.GetByID(c.QueryInt("id"))
-		if err != nil {
+		isAdmin := utils.IsAdmin(h.getMyUserID(c))
+		if err != nil || (post.Archived && !isAdmin) {
 			return c.Status(404).Render("404", nil)
 		}
 
 		local := localize(post, lang)
+		posts, err := h.postUseCase.Fetch("")
+		if err != nil {
+			return c.Status(500).SendString("Error database: " + err.Error())
+		}
 
 		return c.Render("post", pageData(lang, local.Title, fmt.Sprintf("/post?id=%d", post.ID), fiber.Map{
 			"Post":    local,
-			"IsAdmin": utils.IsAdmin(h.getMyUserID(c)),
+			"Picks":   authorPicks(posts, lang, post.ID),
+			"IsAdmin": isAdmin,
 		}))
 	}
 }

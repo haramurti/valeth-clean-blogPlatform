@@ -19,7 +19,7 @@ func (m *postgresPostRepository) Fetch(search string) ([]domain.Post, error) {
 	var posts []domain.Post
 
 	// Query dasar: Gabungin User
-	query := m.Conn.Debug().Preload("User").Joins("User")
+	query := m.Conn.Debug().Preload("User").Joins("User").Where("posts.archived = ?", false)
 
 	if search != "" {
 		// Ubah search term jadi lowercase biar gak case-sensitive
@@ -28,10 +28,10 @@ func (m *postgresPostRepository) Fetch(search string) ([]domain.Post, error) {
 		// --- BAGIAN INI YANG KITA UPDATE ---
 		// Kita tambahkan logika OR array_to_string(...)
 		query = query.Where(
-			`LOWER(posts.title) LIKE ? 
+			`(LOWER(posts.title) LIKE ? 
 			OR LOWER(posts.content) LIKE ? 
 			OR LOWER("User".name) LIKE ? 
-			OR array_to_string(posts.tags, ',') ILIKE ?`, // 👈 INI BARU
+			OR array_to_string(posts.tags, ',') ILIKE ?)`, // 👈 INI BARU
 			term, term, term, term, // 👈 Jangan lupa tambah variabel term ke-4
 		)
 	}
@@ -44,6 +44,12 @@ func (m *postgresPostRepository) Fetch(search string) ([]domain.Post, error) {
 	}
 
 	return posts, nil
+}
+
+func (m *postgresPostRepository) FetchAll() ([]domain.Post, error) {
+	var posts []domain.Post
+	err := m.Conn.Preload("User").Order("created_at desc").Find(&posts).Error
+	return posts, err
 }
 
 func (m *postgresPostRepository) GetByID(id int) (domain.Post, error) {

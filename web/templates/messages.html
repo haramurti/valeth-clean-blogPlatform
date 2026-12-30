@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    {{ template "partials/head" . }}
+</head>
+<body class="notes">
+    {{ template "partials/admin-sidebar" . }}
+
+    <main>
+        <div class="toolbar">
+            <a class="back" href="/admin">Daftar</a>
+            <span class="status meta" role="status">{{ .Notice }}</span>
+        </div>
+        <div class="inbox">
+            <h1>Pesan</h1>
+            {{ range .Messages }}
+            <article>
+                <p class="meta">{{ .CreatedAt.Format "2006-01-02 15:04" }} · {{ if .Name }}{{ .Name }}{{ else }}Anonim{{ end }}</p>
+                <p class="text">{{ .Content }}</p>
+                <form method="post" action="/admin/messages/delete/{{ .ID }}" onsubmit="return confirm('Hapus pesan ini? Ini nggak bisa dibatalin.')">
+                    <button class="delete">Hapus</button>
+                </form>
+            </article>
+            {{ else }}
+            <p class="meta">Belum ada pesan.</p>
+            {{ end }}
+        </div>
+    </main>
+</body>
+</html>

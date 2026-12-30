@@ -1,0 +1,44 @@
+    <aside>
+        <header>
+            <a class="logo" href="/admin">{{ .Site }}</a>
+            <a class="primary" href="/admin/new">Tulis baru</a>
+        </header>
+        <input class="filter" type="search" placeholder="Cari" aria-label="Cari tulisan">
+        {{ if and .ListFirst .Notice }}<p class="note" role="status">{{ .Notice }}</p>{{ end }}
+        <div class="list">
+            {{ range .Groups }}
+            <section>
+                <h2>{{ .Name }}</h2>
+                {{ range .Items }}
+                <a href="/admin/edit/{{ .ID }}"{{ if eq .ID $.Post.ID }} aria-current="page"{{ end }} data-text="{{ .Title }} {{ .Content }}">
+                    <strong>{{ if .Featured }}★ {{ end }}{{ .Title }}</strong>
+                    <span><time>{{ .CreatedAt.Format "02/01/06" }}</time> {{ if .Author }}{{ .Author }} · {{ end }}{{ .Excerpt }}</span>
+                </a>
+                {{ end }}
+            </section>
+            {{ else }}
+            <p class="meta">Belum ada tulisan.</p>
+            {{ end }}
+        </div>
+        <footer><a href="/admin/messages">Pesan ({{ .MessageCount }})</a> <a href="/">Lihat blog</a> <a href="/auth/logout">Keluar</a></footer>
+    </aside>
+    <script>
+    {
+        // Posisi daftar jangan balik ke atas tiap pindah tulisan
+        const list = document.querySelector('.list');
+        list.scrollTop = sessionStorage.getItem('adminScroll') || 0;
+        addEventListener('pagehide', () => sessionStorage.setItem('adminScroll', list.scrollTop));
+
+        document.querySelector('.filter').addEventListener('input', (e) => {
+            const words = e.target.value.trim().toLowerCase();
+            list.querySelectorAll('section').forEach((section) => {
+                let found = false;
+                section.querySelectorAll('a').forEach((a) => {
+                    a.hidden = !a.dataset.text.toLowerCase().includes(words);
+                    found ||= !a.hidden;
+                });
+                section.hidden = !found;
+            });
+        });
+    }
+    </script>

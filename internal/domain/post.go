@@ -71,11 +71,18 @@ type Post struct {
 	User      User      `json:"user,omitempty" gorm:"constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
 	Image     string    `json:"image" form:"image"`
 
+	// Tulisan yang diarsipin cuma kelihatan di /admin
+	Archived bool `json:"-" gorm:"not null;default:false"`
+
+	// Pilihan penulis, tampil di sisi kanan blog
+	Featured bool `json:"-" gorm:"not null;default:false"`
+
 	IsBookmarked bool `json:"is_bookmarked" gorm:"-"`
 }
 
 type PostRepository interface {
-	Fetch(search string) ([]Post, error)
+	Fetch(search string) ([]Post, error) // tanpa yang diarsipin
+	FetchAll() ([]Post, error)           // termasuk yang diarsipin, khusus admin
 	GetByID(id int) (Post, error)
 	Store(p *Post) error
 	Update(p *Post) error
@@ -84,7 +91,8 @@ type PostRepository interface {
 }
 
 type PostUseCase interface {
-	Fetch(search string) ([]Post, error)
+	Fetch(search string) ([]Post, error) // tanpa yang diarsipin
+	FetchAll() ([]Post, error)           // termasuk yang diarsipin, khusus admin
 	GetByID(id int) (Post, error)
 	Store(p *Post) error
 	Update(id int, p *Post) error

@@ -21,6 +21,6 @@ func (r *postgresCommentRepository) Create(c *domain.Comment) error {
 func (r *postgresCommentRepository) GetByPostID(postID int) ([]domain.Comment, error) {
 	var comments []domain.Comment
 	// Preload User biar foto & namanya kebawa
-	err := r.Conn.Preload("User").Where("post_id = ?", postID).Order("created_at desc").Find(&comments).Error
+	err := r.Conn.Preload("User").Where("post_id = ? AND post_id NOT IN (SELECT id FROM posts WHERE archived)", postID).Order("created_at desc").Find(&comments).Error
 	return comments, err
 }

@@ -5,7 +5,7 @@
 </head>
 <body>
     {{ template "partials/header" . }}
-    <main>
+    <main class="with-side">
         {{ range .Entries }}
         <article class="entry"{{ if not .Translated }} lang="id"{{ end }}>
             <h2><a href="{{ $.Lang.Prefix }}/post?id={{ .ID }}">{{ .Title }}</a></h2>
@@ -17,6 +17,7 @@
         <p class="meta">{{ .T.Empty }}</p>
         {{ end }}
         {{ if .HasMore }}<p class="all"><a class="more" href="{{ .Lang.Prefix }}/archive">{{ .T.AllPosts }}</a></p>{{ end }}
+        {{ template "partials/side" . }}
     </main>
 </body>
 </html>

@@ -3,6 +3,7 @@ package http
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"valeth-clean-blogPlatform/internal/domain"
 	"valeth-clean-blogPlatform/internal/utils"
@@ -24,6 +26,11 @@ type memoryPosts struct {
 }
 
 func (m *memoryPosts) Fetch(string) ([]domain.Post, error) {
+	all, _ := m.FetchAll()
+	return slices.DeleteFunc(all, func(p domain.Post) bool { return p.Archived }), nil
+}
+
+func (m *memoryPosts) FetchAll() ([]domain.Post, error) {
 	var out []domain.Post
 	for _, p := range m.posts {
 		out = append(out, p)
@@ -56,6 +63,22 @@ func (s *memoryStorage) UploadFile(_ []byte, name, _, _ string) (string, error) 
 	return "https://foto.test/" + name, nil
 }
 
+type memoryMessages struct{ all []domain.Message }
+
+func (m *memoryMessages) Create(msg *domain.Message) error {
+	msg.ID = uint(len(m.all) + 1)
+	m.all = append(m.all, *msg)
+	return nil
+}
+func (m *memoryMessages) FetchAll() ([]domain.Message, error) { return m.all, nil }
+func (m *memoryMessages) Count() (int64, error)               { return int64(len(m.all)), nil }
+func (m *memoryMessages) Delete(id int) error {
+	m.all = slices.DeleteFunc(m.all, func(msg domain.Message) bool { return int(msg.ID) == id })
+	return nil
+}
+
+var testMessages *memoryMessages
+
 func newAdminApp(t *testing.T) (*fiber.App, *memoryPosts, *memoryStorage) {
 	t.Setenv("JWT_SECRET", strings.Repeat("x", 32))
 	t.Setenv("ADMIN_USER_ID", "2")
@@ -64,10 +87,12 @@ func newAdminApp(t *testing.T) (*fiber.App, *memoryPosts, *memoryStorage) {
 		1: {ID: 1, Title: "Punya <orang>", Content: "asli", UserID: 9, Image: "https://foto.test/lama.jpg"},
 	}}
 	storage := &memoryStorage{}
+	testMessages = &memoryMessages{}
 	app := fiber.New(fiber.Config{Views: html.New("../../../web/templates", ".html")})
 	NewAuthHandler(app)
 	NewPostHandler(app, posts, fakeUsers{}, nil)
-	NewAdminHandler(app, posts, storage)
+	NewAdminHandler(app, posts, testMessages, storage)
+	NewMessageHandler(app, testMessages)
 	return app, posts, storage
 }
 
@@ -104,7 +129,8 @@ func TestAdminAccess(t *testing.T) {
 	app, posts, _ := newAdminApp(t)
 	routes := [][2]string{
 		{"GET", "/admin"}, {"GET", "/admin/new"}, {"POST", "/admin/new"}, {"GET", "/admin/edit/1"},
-		{"POST", "/admin/edit/1"}, {"POST", "/admin/delete/1"}, {"DELETE", "/api/posts/1"},
+		{"POST", "/admin/edit/1"}, {"POST", "/admin/delete/1"}, {"POST", "/admin/archive/1"}, {"POST", "/admin/feature/1"},
+		{"GET", "/admin/messages"}, {"POST", "/admin/messages/delete/1"}, {"DELETE", "/api/posts/1"},
 	}
 	form := map[string]string{"title": "nyusup", "content": "nyusup"}
 	for _, r := range routes {
@@ -170,6 +196,116 @@ func TestAdminWritesPosts(t *testing.T) {
 	}
 	if resp, _ := call(t, app, 2, "GET", "/admin/edit/1", nil, nil); resp.StatusCode != 404 {
 		t.Errorf("tulisan yang nggak ada: %d", resp.StatusCode)
+	}
+}
+
+func TestArchive(t *testing.T) {
+	app, posts, _ := newAdminApp(t)
+	public := []string{"/", "/en/archive", "/categories?name=", "/search?q=orang", "/post?id=1", "/ja/post?id=1", "/api/posts", "/api/posts/1"}
+	seen := func(userID uint, path string) bool {
+		_, body := call(t, app, userID, "GET", path, nil, nil)
+		return strings.Contains(body, "Punya ")
+	}
+
+	call(t, app, 2, "POST", "/admin/archive/1", map[string]string{"on": "1"}, nil)
+	for _, path := range public {
+		if seen(0, path) || seen(9, path) {
+			t.Errorf("%s: tulisan arsip masih kelihatan", path)
+		}
+	}
+	if !seen(2, "/admin") || !seen(2, "/post?id=1") {
+		t.Error("admin harusnya tetap bisa lihat")
+	}
+	call(t, app, 2, "POST", "/admin/edit/1", map[string]string{"title": "Punya edit", "content": "x"}, nil)
+	if !posts.posts[1].Archived {
+		t.Error("edit nggak boleh nampilin tulisan arsip")
+	}
+
+	call(t, app, 2, "POST", "/admin/archive/1", map[string]string{"on": "0"}, nil)
+	if !seen(0, "/") || !seen(0, "/post?id=1") {
+		t.Error("harusnya tampil lagi")
+	}
+}
+
+func TestVisitorMessages(t *testing.T) {
+	app, _, _ := newAdminApp(t)
+	send := func(path string, fields map[string]string) int {
+		resp, _ := call(t, app, 0, "POST", path, fields, nil)
+		return resp.StatusCode
+	}
+
+	if got := send("/ja/message", map[string]string{"content": "halo <b>bro</b>"}); got != 200 || len(testMessages.all) != 1 {
+		t.Fatalf("kirim: %d %v", got, testMessages.all)
+	}
+	for _, bad := range []map[string]string{{"content": "  "}, {"content": strings.Repeat("a", maxMessageLength+1)}, {"content": "a", "name": strings.Repeat("a", maxNameLength+1)}, {"content": "a\x00"}} {
+		if got := send("/message", bad); got != 422 {
+			t.Errorf("harusnya ditolak: %d", got)
+		}
+	}
+	send("/message", map[string]string{"content": "spam", "website": "x"})
+	if len(testMessages.all) != 1 {
+		t.Errorf("pesan nggak sah ikut kesimpen: %v", testMessages.all)
+	}
+
+	if _, body := call(t, app, 2, "GET", "/admin/messages", nil, nil); !strings.Contains(body, "halo &lt;b&gt;bro") || !strings.Contains(body, "Anonim") || !strings.Contains(body, "</html>") {
+		t.Errorf("kotak masuk: %s", body)
+	}
+	call(t, app, 2, "POST", "/admin/messages/delete/1", nil, nil)
+	if len(testMessages.all) != 0 {
+		t.Error("pesan harusnya kehapus")
+	}
+
+	for range maxMessages {
+		send("/en/message", map[string]string{"content": "x"})
+	}
+	if got := send("/en/message", map[string]string{"content": "x"}); got != 429 {
+		t.Errorf("harusnya dibatasi: %d", got)
+	}
+}
+
+func TestSidebar(t *testing.T) {
+	app, posts, _ := newAdminApp(t)
+	posts.posts[2] = domain.Post{ID: 2, Title: "Kedua", Content: "# Bagian satu\n\nisi", UserID: 2}
+	page := func(path string) string {
+		_, body := call(t, app, 0, "GET", path, nil, nil)
+		return body
+	}
+	const picks = "Recommended by author"
+	if strings.Contains(page("/"), picks) {
+		t.Error("tanpa pilihan harusnya nggak tampil")
+	}
+	call(t, app, 2, "POST", "/admin/feature/2", map[string]string{"on": "1"}, nil)
+	if !strings.Contains(page("/"), picks) || !strings.Contains(page("/en/post?id=1"), "Kedua") {
+		t.Error("pilihan penulis nggak tampil")
+	}
+	body := page("/post?id=2")
+	if strings.Contains(body, picks) {
+		t.Error("tulisan yang lagi dibaca nggak usah direkomendasiin")
+	}
+	if !strings.Contains(body, `href="#bagian-1">Bagian satu`) || !strings.Contains(body, `<h2 id="bagian-1">`) {
+		t.Errorf("daftar isi hilang: %s", body)
+	}
+	call(t, app, 2, "POST", "/admin/archive/2", map[string]string{"on": "1"}, nil)
+	if strings.Contains(page("/"), "Kedua") {
+		t.Error("tulisan arsip masih direkomendasiin")
+	}
+}
+
+func TestGroupForAdmin(t *testing.T) {
+	t.Setenv("ADMIN_USER_ID", "2")
+	at := func(id, user uint, month time.Month, archived bool) domain.Post {
+		return domain.Post{ID: id, UserID: user, User: domain.User{Name: "Budi"}, Archived: archived, CreatedAt: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC)}
+	}
+	got := groupForAdmin([]domain.Post{at(4, 2, 5, false), at(3, 9, 5, false), at(2, 2, 5, true), at(1, 2, 1, false)})
+	var names []string
+	for _, g := range got {
+		names = append(names, fmt.Sprintf("%s:%d", g.Name, len(g.Items)))
+	}
+	if !slices.Equal(names, []string{"Mei 2026:2", "Januari 2026:1", "Diarsipin:1"}) {
+		t.Fatalf("kelompok salah: %v", names)
+	}
+	if got[0].Items[0].Author != "" || got[0].Items[1].Author != "Budi" {
+		t.Errorf("nama penulis salah: %+v", got[0].Items)
 	}
 }
 
