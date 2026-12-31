@@ -11,9 +11,6 @@
         {{ end }}
     </ul>
 </section>
-{{ end }}{{ end }}
-{{ template "partials/nav" . }}
-{{ with .Profile }}{{ if .ID }}
 <section class="agree">
     <form class="votes" method="post" action="/vote" data-failed="{{ $.T.VoteFailed }}">
         <p>{{ $.T.VoteTitle }}</p>
@@ -30,6 +27,7 @@
     {{ if $.IsOwner }}<a class="meta" href="/admin/profile#kotak">{{ $.T.EditGrid }}</a>{{ end }}
 </section>
 {{ end }}{{ end }}
+{{ template "partials/nav" . }}
 </div>
 </aside>
 <script>

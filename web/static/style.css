@@ -77,7 +77,6 @@ nav a, .langs a { color: var(--muted); }
 .menu-list svg { flex: none; }
 .menu-list a[aria-current]::before { content: ""; position: absolute; left: -24px; width: 1px; height: 24px; background: var(--text); }
 .left .menu-list { display: none; margin-top: 20px; }
-.agree { margin-top: 20px; }
 .menu { flex: none; }
 .menu summary { display: flex; color: var(--muted); cursor: pointer; list-style: none; }
 .menu summary::-webkit-details-marker { display: none; }
