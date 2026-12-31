@@ -199,11 +199,13 @@ func newAdminApp(t *testing.T) (*fiber.App, *memoryPosts, *memoryStorage) {
 	app.Use(owner.Middleware)
 	testVotes = memoryVotes{}
 	NewVoteHandler(app, testVotes)
+	testDays = &memoryDays{all: map[string]domain.Day{}}
+	NewDailyHandler(app, testDays)
 	NewAuthHandler(app)
 	testComments, testReactions = &memoryComments{}, &memoryReactions{}
 	NewPostHandler(app, posts, fakeUsers{}, testComments, testReactions, owner)
 	NewCommentHandler(app, testComments, posts)
-	NewAdminHandler(app, posts, testMessages, storage, owner)
+	NewAdminHandler(app, posts, testMessages, storage, owner, testDays)
 	NewMessageHandler(app, testMessages)
 	return app, posts, storage
 }
@@ -646,7 +648,7 @@ func TestGroupForAdmin(t *testing.T) {
 	at := func(id, user uint, month time.Month, archived bool) domain.Post {
 		return domain.Post{ID: id, UserID: user, User: domain.User{Name: "Budi"}, Archived: archived, CreatedAt: time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC)}
 	}
-	got := groupForAdmin([]domain.Post{at(4, 2, 5, false), at(3, 9, 5, false), at(2, 2, 5, true), at(1, 2, 1, false)})
+	got := groupForAdmin(postItems([]domain.Post{at(4, 2, 5, false), at(3, 9, 5, false), at(2, 2, 5, true), at(1, 2, 1, false)}, false, 0))
 	var names []string
 	for _, g := range got {
 		names = append(names, fmt.Sprintf("%s:%d", g.Name, len(g.Items)))
@@ -654,7 +656,7 @@ func TestGroupForAdmin(t *testing.T) {
 	if !slices.Equal(names, []string{"Mei 2026:2", "Januari 2026:1", "Diarsipin:1"}) {
 		t.Fatalf("kelompok salah: %v", names)
 	}
-	if got[0].Items[0].Author != "" || got[0].Items[1].Author != "Budi" {
+	if got[0].Items[0].Label != "" || got[0].Items[1].Label != "Budi" {
 		t.Errorf("nama penulis salah: %+v", got[0].Items)
 	}
 }

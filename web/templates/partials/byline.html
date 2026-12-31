@@ -1,1 +1,1 @@
-<p class="byline">{{ template "partials/avatar" .Author }}<span>{{ .By }} <b>{{ .Author.Name }}</b> · <time datetime="{{ .CreatedAt.Format "2006-01-02" }}">{{ .CreatedAt.Format "2006-01-02" }}</time></span></p>
+<p class="byline">{{ template "partials/avatar" .Author }}<span>{{ .By }} <b>{{ .Author.Name }}</b>{{ template "partials/verified" .Author }} · <time datetime="{{ .CreatedAt.Format "2006-01-02" }}">{{ .CreatedAt.Format "2006-01-02" }}</time></span></p>

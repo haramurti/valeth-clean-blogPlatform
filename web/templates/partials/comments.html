@@ -11,7 +11,7 @@
     </form>
     {{ range .Comments }}
     <article>
-        <p class="byline">{{ template "partials/avatar" .Author }}<span><b>{{ .Author.Name }}</b> · <time datetime="{{ .CreatedAt.Format "2006-01-02" }}">{{ .CreatedAt.Format "2006-01-02" }}</time></span></p>
+        <p class="byline">{{ template "partials/avatar" .Author }}<span><b>{{ .Author.Name }}</b>{{ template "partials/verified" .Author }} · <time datetime="{{ .CreatedAt.Format "2006-01-02" }}">{{ .CreatedAt.Format "2006-01-02" }}</time></span></p>
         <p class="text">{{ .Content }}</p>
         {{ if $.IsOwner }}
         <form method="post" action="/admin/comments/delete/{{ .ID }}" onsubmit="return confirm({{ $.T.DeleteConfirm }})">

@@ -1,0 +1,36 @@
+{{ if .Daily }}{{ if or $.IsOwner .Daily.Entries }}
+<section class="daily">
+    {{ if $.IsOwner }}<p class="daily-top"><a class="primary" href="/admin/day">{{ $.T.MoodFill }}</a></p>{{ end }}
+    {{ with .Daily }}
+    {{ if .Heavy }}<p class="note">Seminggu ini banyak hari yang berat. Coba cerita ke orang yang lu percaya. Kalau butuh didenger sekarang, telepon <b>119 ext 8</b> (Healing119, 24 jam).</p>{{ end }}
+    {{ if .Habits }}
+    <details class="daily-habits">
+        <summary>Rata-rata mood lu, dari 5</summary>
+        <table>
+            <tr><th>Kebiasaan</th><th>Dilakuin</th><th>Nggak</th></tr>
+            {{ range .Habits }}<tr><td>{{ .Name }}</td><td>{{ .With }}</td><td>{{ .Without }}</td></tr>{{ end }}
+        </table>
+        <p class="meta">Ini cuma nunjukin yang sering barengan, belum tentu penyebabnya. Cuma lu yang bisa liat.</p>
+    </details>
+    {{ end }}
+    {{ range .Entries }}
+    <article>
+        <p class="meta"><time datetime="{{ .Date }}">{{ .Date }}</time>{{ with .MoodName }} · {{ . }}{{ end }}{{ if $.IsOwner }} · {{ if eq .Visibility 2 }}Hal baiknya tampil ke pengunjung{{ else }}Cuma lu yang liat{{ end }} · <a href="/admin/day/{{ .Date }}">{{ $.T.Edit }}</a>{{ end }}</p>
+        <div lang="id">
+        {{ if and $.IsOwner .Story }}<p>{{ .Story }}</p>{{ end }}
+        {{ if .Good }}<h2 lang="{{ $.Lang.Tag }}">{{ $.T.MoodGood }}</h2>
+        <ol>{{ range .Good }}<li>{{ . }}</li>{{ end }}</ol>{{ end }}
+        {{ if $.IsOwner }}
+        {{ if .GoodWhy }}<h3>Kenapa bisa kejadian</h3><p>{{ .GoodWhy }}</p>{{ end }}
+        {{ if .Heavy }}<h3>Yang berat</h3><p>{{ .Heavy }}</p>{{ end }}
+        {{ if .Control }}<h3>Yang bisa gua atur</h3><p>{{ .Control }}</p>{{ end }}
+        {{ if .Tomorrow }}<h3>Langkah kecil buat besok</h3><p>{{ .Tomorrow }}</p>{{ end }}
+        {{ if .Tags }}<p class="meta">{{ range $i, $tag := .Tags }}{{ if $i }}, {{ end }}{{ $tag }}{{ end }}</p>{{ end }}
+        {{ end }}
+        </div>
+    </article>
+    {{ end }}
+    {{ if .HasMore }}<p class="all"><a class="more" href="{{ $.Lang.Prefix }}/journal?all=1">{{ $.T.MoodAll }}</a></p>{{ end }}
+    {{ end }}
+</section>
+{{ end }}{{ end }}

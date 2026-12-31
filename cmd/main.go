@@ -38,7 +38,11 @@ func main() {
 	engine := html.New("./web/templates", ".html")
 	app := fiber.New(fiber.Config{Views: engine, BodyLimit: 10 * 1024 * 1024}) // foto HP sering lebih dari 4 MB
 	app.Use(cors.New())
-	app.Static("/static", "./web/static")
+	// no-cache: browser nanya dulu filenya berubah apa nggak, biar ikon dan CSS baru langsung kepakai
+	app.Static("/static", "./web/static", fiber.Static{ModifyResponse: func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderCacheControl, "no-cache")
+		return nil
+	}})
 
 	// 3. Setup Supabase Storage
 	supabaseStorage := infrastructure.NewSupabaseStorage()
@@ -58,6 +62,9 @@ func main() {
 	app.Use(owner.Middleware)
 	httpDelivery.NewVoteHandler(app, repository.NewPostgresVoteRepository(db))
 
+	days := repository.NewPostgresDayRepository(db)
+	httpDelivery.NewDailyHandler(app, days)
+
 	// Auth Handler
 	httpDelivery.NewAuthHandler(app)
 
@@ -67,7 +74,7 @@ func main() {
 
 	// Admin Handler
 	messageRepo := repository.NewPostgresMessageRepository(db)
-	httpDelivery.NewAdminHandler(app, postUseCase, messageRepo, supabaseStorage, owner)
+	httpDelivery.NewAdminHandler(app, postUseCase, messageRepo, supabaseStorage, owner, days)
 	httpDelivery.NewMessageHandler(app, messageRepo)
 
 	httpDelivery.NewCommentHandler(app, commentUseCase, postUseCase)

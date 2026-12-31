@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    {{ template "partials/head" . }}
+</head>
+<body class="notes{{ if .ListFirst }} list-first{{ end }}">
+    {{ template "partials/admin-sidebar" . }}
+
+    <main>
+        <div class="toolbar">
+            <a class="back" href="/admin/journal">Daftar</a>
+            <span class="status meta" role="status">{{ if .Saved }}Tersimpan{{ end }}</span>
+            <a href="/admin/day/{{ .Prev }}">← Kemarinnya</a>
+            {{ if .Next }}<a href="/admin/day/{{ .Next }}">Besoknya →</a>{{ end }}
+            <form class="remove" method="post" action="/admin/day/{{ .Day.Date }}/delete"{{ if not .Saved }} hidden{{ end }}><button class="delete">Hapus</button></form>
+            <button class="primary" form="day">Selesai</button>
+        </div>
+        {{ if .Problem }}<p class="note" role="alert">{{ .Problem }}</p>{{ end }}
+        <form id="day" class="sheet" method="post" action="/admin/day/{{ .Day.Date }}">
+            {{ if .OwnerLogo }}<img class="bird" src="/admin/logo.png" alt="" width="112" height="107">{{ end }}
+            <h1>{{ .Heading }}</h1>
+            <p class="words" role="radiogroup" aria-label="Mood hari ini">Hari ini rasanya
+                {{ range .Moods }}<label><input type="radio" name="mood" value="{{ .Value }}"{{ if eq .Value $.Day.Mood }} checked{{ end }}><span data-mood="{{ .Value }}">{{ .Name }}</span></label> {{ end }}</p>
+
+            <textarea class="story" name="story" rows="6" placeholder="Mulai nulis aja. Hari ini ada apa?" aria-label="Cerita hari ini">{{ .Day.Story }}</textarea>
+
+            <h2>Yang gua suka hari ini</h2>
+            <ol>
+                <li><textarea name="good1" rows="1" placeholder="Hal kecil juga boleh" aria-label="Hal pertama yang gua suka">{{ .Day.Good1 }}</textarea></li>
+                <li><textarea name="good2" rows="1" aria-label="Hal kedua yang gua suka">{{ .Day.Good2 }}</textarea></li>
+                <li><textarea name="good3" rows="1" aria-label="Hal ketiga yang gua suka">{{ .Day.Good3 }}</textarea></li>
+            </ol>
+            <textarea name="good_why" rows="2" placeholder="Kenapa itu bisa kejadian? Niatin syukurnya ke Allah, yang bersyukur nikmatnya ditambah (QS Ibrahim: 7)." aria-label="Kenapa bisa kejadian">{{ .Day.GoodWhy }}</textarea>
+
+            <h2>Yang berat</h2>
+            <textarea name="heavy" rows="2" placeholder="Kalau ada, tumpahin di sini. Kalau nggak, lewatin aja." aria-label="Yang berat">{{ .Day.Heavy }}</textarea>
+            <textarea name="control" rows="2" placeholder="Bagian mana yang bisa gua atur? Sisanya titipin ke Allah, bareng kesulitan ada kemudahan (QS Al-Insyirah: 6)." aria-label="Yang bisa gua atur">{{ .Day.Control }}</textarea>
+
+            <h2>Besok</h2>
+            <textarea name="tomorrow" rows="1" placeholder="Satu langkah kecil, misalnya habis Subuh jalan kaki 10 menit." aria-label="Langkah kecil buat besok">{{ .Day.Tomorrow }}</textarea>
+
+            <footer>
+                <p class="words">Gua ngerasa {{ range .Feelings }}<label><input type="checkbox" name="{{ .Key }}" value="1"{{ if $.Day.Has .Key }} checked{{ end }}><span>{{ .Name }}</span></label> {{ end }}</p>
+                <p class="words">Hari ini gua {{ range .Habits }}<label><input type="checkbox" name="{{ .Key }}" value="1"{{ if $.Day.Has .Key }} checked{{ end }}><span>{{ .Name }}</span></label> {{ end }}{{ range .Worship }}<label><input type="checkbox" name="{{ .Key }}" value="1"{{ if $.Day.Has .Key }} checked{{ end }}><span>{{ .Name }}</span></label> {{ end }}</p>
+                <p class="words" role="radiogroup" aria-label="Siapa yang bisa baca">Yang bisa baca
+                    <label><input type="radio" name="visibility" value="0"{{ if ne .Day.Visibility 2 }} checked{{ end }}><span>Cuma gua</span></label>
+                    <label><input type="radio" name="visibility" value="2"{{ if eq .Day.Visibility 2 }} checked{{ end }}><span>Semua orang, mood dan tiga hal yang gua suka aja</span></label></p>
+            </footer>
+        </form>
+        <details class="sheet-why meta">
+            <summary>Kenapa susunannya begini?</summary>
+            <p>Rutin nyatet hal yang disyukuri bikin orang cenderung ngerasa lebih positif (<a href="https://pubmed.ncbi.nlm.nih.gov/12585811/" target="_blank" rel="noopener">Emmons &amp; McCullough, 2003</a>). Ngasih nama ke perasaan bikin reaksi emosi di otak lebih tenang (<a href="https://pubmed.ncbi.nlm.nih.gov/17576282/" target="_blank" rel="noopener">Lieberman, 2007</a>). Nulis soal yang berat rata-rata ngebantu, walau efeknya kecil. Kalau malah makin kepikiran, berhenti dulu nggak apa-apa.</p>
+        </details>
+    </main>
+    <script>
+        const form = document.querySelector('#day');
+        const status = document.querySelector('.status');
+        const remove = document.querySelector('.remove');
+        const lines = [...form.querySelectorAll('textarea')];
+
+        // Kertasnya manjang ngikutin tulisan, juga di browser yang belum dukung field-sizing
+        if (!CSS.supports('field-sizing', 'content')) {
+            const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+            lines.forEach((t) => { grow(t); t.addEventListener('input', () => grow(t)); });
+        }
+
+        // Kesimpen sendiri tiap berhenti ngetik
+        let dirty = {{ if .Problem }}true{{ else }}false{{ end }}, timer, running;
+        const save = async () => {
+            clearTimeout(timer);
+            if (running) await running;
+            if (!dirty) return true;
+            dirty = false;
+            status.textContent = 'Nyimpen...';
+            running = (async () => {
+                try {
+                    const res = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(form)) });
+                    if (res.redirected) throw new Error('Sesi lu habis. Masuk lagi di tab lain, tulisan ini jangan ditutup dulu.');
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.problem);
+                    remove.hidden = !data.saved;
+                    document.querySelector('.list [aria-current] i').textContent = data.excerpt;
+                    if (!dirty) status.textContent = data.saved ? 'Tersimpan' : '';
+                    return true;
+                } catch (err) {
+                    dirty = true;
+                    status.textContent = err instanceof TypeError || err instanceof SyntaxError ? 'Belum kesimpen, koneksinya bermasalah.' : err.message;
+                    return false;
+                }
+            })();
+            const ok = await running;
+            running = null;
+            return ok;
+        };
+        form.addEventListener('input', () => {
+            dirty = true;
+            status.textContent = 'Belum disimpen';
+            clearTimeout(timer);
+            timer = setTimeout(save, 1200);
+        });
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (await save()) location.href = '/journal';
+        });
+        addEventListener('beforeunload', (e) => { if (dirty || running) { save(); e.preventDefault(); } });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) save(); });
+        addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
+        });
+
+        // Kursor pindah antar bagian kayak satu dokumen
+        form.addEventListener('keydown', (e) => {
+            const i = lines.indexOf(e.target);
+            if (i < 0 || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+            const line = lines[i], start = line.selectionStart === 0 && line.selectionEnd === 0, end = line.selectionStart === line.value.length;
+            const go = (to, atEnd) => {
+                if (!to) return;
+                e.preventDefault();
+                to.focus();
+                const at = atEnd ? to.value.length : 0;
+                to.setSelectionRange(at, at);
+            };
+            if (e.key === 'Enter' && line.closest('li')) go(lines[i + 1], true);
+            else if (e.key === 'ArrowDown' && end) go(lines[i + 1], false);
+            else if (e.key === 'ArrowUp' && start) go(lines[i - 1], true);
+            else if (e.key === 'Backspace' && !line.value) go(lines[i - 1], true);
+        });
+        if (!lines.some((t) => t.value) && matchMedia('(min-width: 761px)').matches) lines[0].focus();
+
+        remove.addEventListener('submit', (e) => {
+            if (!confirm('Hapus jurnal hari ini? Ini nggak bisa dibatalin.')) { e.preventDefault(); return; }
+            clearTimeout(timer);
+            dirty = false;
+        });
+    </script>
+</body>
+</html>

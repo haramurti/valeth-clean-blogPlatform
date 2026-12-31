@@ -9,7 +9,7 @@
         <div class="column">
         <h1>{{ .T.About }}</h1>
         {{ with .Profile }}{{ if .ID }}
-        <div class="profile">{{ template "partials/avatar" . }}<div><h2>{{ .Name }}</h2>{{ if $.IsOwner }}<a href="/admin/profile">{{ $.T.EditProfile }}</a>{{ end }}</div></div>
+        <div class="profile">{{ template "partials/avatar" . }}<div><h2>{{ .Name }}{{ template "partials/verified" . }}</h2>{{ if $.IsOwner }}<a href="/admin/profile">{{ $.T.EditProfile }}</a>{{ end }}</div></div>
         {{ end }}{{ end }}
         <div class="content bio">{{ if and .Profile .Profile.Bio }}{{ .Profile.Bio }}{{ else }}{{ .T.AboutBody }}{{ end }}</div>
         <p><a href="https://github.com/haramurti/valeth-clean-blogPlatform">{{ .T.AboutCode }}</a></p>

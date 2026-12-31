@@ -27,6 +27,7 @@ type Text struct {
 	MessageName, MessageSend                string
 	MessageSent, MessageFailed              string
 	Blogs, Journal                          string
+	MoodFill, MoodGood, MoodAll             string
 	Comments, CommentPlaceholder, Anonymous string
 	Like, Bookmark, Saved, SavedEmpty       string
 	Repost, Dislike, More, CopyLink, Copied string
@@ -48,6 +49,7 @@ type Lang struct {
 	ExcerptLength int
 	Text          Text
 	Kaizen        []string             // kalimat di banner kuning, ganti tiap hari
+	Moods         [5]string            // dari buruk sampai keren
 	Posts         map[uint]Translation // nil buat bahasa utama
 }
 
@@ -55,6 +57,7 @@ type Lang struct {
 var Languages = []*Lang{
 	{
 		Tag: "id", Label: "ID", ExcerptLength: 120,
+		Moods: [5]string{"Buruk", "Berat", "Biasa", "Baik", "Keren"},
 		Kaizen: []string{
 			"Jadi 1% lebih baik tiap hari. Setahun lagi hasilnya 37 kali lipat.",
 			"Nggak usah langsung jago. Cukup 1% lebih baik dari kemarin.",
@@ -69,6 +72,7 @@ var Languages = []*Lang{
 			Uncategorized: "Tanpa kategori", SearchPlaceholder: "Cari tulisan", NoResults: "Nggak ketemu.",
 			AboutBody: "Halo, gua Neval. Di sini gua nulis jurnal, cerita sehari-hari, dan catatan soal ngoding.", AboutCode: "Kode blog ini di GitHub",
 			Words: "%d kata", Minutes: "%d menit baca",
+			MoodAll: "Semua hari", MoodFill: "Isi hari ini", MoodGood: "Hal yang gua suka hari itu",
 			Blogs: "Random Blogs", Journal: "Journal",
 			Menu: "Menu", Seeing: "You are seeing", SeeingAs: "as the", Author: "author",
 			Repost: "Bagikan", Dislike: "Kurang suka", More: "Lainnya", CopyLink: "Salin link", Copied: "Link udah disalin",
@@ -80,6 +84,7 @@ var Languages = []*Lang{
 	},
 	{
 		Tag: "en", Label: "EN", Prefix: "/en", ExcerptLength: 120,
+		Moods: [5]string{"Bad", "Heavy", "Okay", "Good", "Great"},
 		Kaizen: []string{
 			"Get 1% better every day. In a year, that adds up to 37 times.",
 			"You don't have to be great today. Just 1% better than yesterday.",
@@ -94,6 +99,7 @@ var Languages = []*Lang{
 			Uncategorized: "Uncategorized", SearchPlaceholder: "Search posts", NoResults: "Nothing found.",
 			AboutBody: "Hi, I'm Neval. This is where I write my journal, everyday stories, and notes about coding.", AboutCode: "This blog's code on GitHub",
 			Words: "%d words", Minutes: "%d min read", Untranslated: "This post hasn't been translated yet. Here is the original.",
+			MoodAll: "All days", MoodFill: "Fill in today", MoodGood: "Things I liked that day",
 			Blogs: "Random Blogs", Journal: "Journal",
 			Menu: "Menu", Seeing: "You are seeing", SeeingAs: "as the", Author: "author",
 			Repost: "Share", Dislike: "Not for me", More: "More", CopyLink: "Copy link", Copied: "Link copied",
@@ -106,6 +112,7 @@ var Languages = []*Lang{
 	},
 	{
 		Tag: "zh-CN", Label: "ZH", Prefix: "/zh", ExcerptLength: 60,
+		Moods: [5]string{"很糟", "沉重", "一般", "不错", "很棒"},
 		Kaizen: []string{
 			"每天进步 1%，一年后就是 37 倍。",
 			"不必一下子就很厉害，比昨天好 1% 就够了。",
@@ -120,6 +127,7 @@ var Languages = []*Lang{
 			Uncategorized: "未分类", SearchPlaceholder: "搜索文章", NoResults: "没有找到相关文章。",
 			AboutBody: "你好，我是 Neval。我在这里写日记、日常故事和编程笔记。", AboutCode: "本站源代码（GitHub）",
 			Words: "%d 字", Minutes: "阅读约 %d 分钟", Untranslated: "本文尚未翻译，以下为原文。",
+			MoodAll: "所有日子", MoodFill: "记录今天", MoodGood: "那天喜欢的事",
 			Blogs: "随便写写", Journal: "日记",
 			Menu: "菜单", Seeing: "你正在看", SeeingAs: "，本站", Author: "作者",
 			Repost: "分享", Dislike: "不感兴趣", More: "更多", CopyLink: "复制链接", Copied: "链接已复制",
@@ -132,6 +140,7 @@ var Languages = []*Lang{
 	},
 	{
 		Tag: "ja", Label: "JA", Prefix: "/ja", ExcerptLength: 60,
+		Moods: [5]string{"最悪", "しんどい", "ふつう", "良い", "最高"},
 		Kaizen: []string{
 			"毎日 1% の改善。1年後には 37 倍になる。",
 			"いきなり上手くならなくていい。昨日より 1% 良くなれば十分。",
@@ -146,6 +155,7 @@ var Languages = []*Lang{
 			Uncategorized: "未分類", SearchPlaceholder: "記事を検索", NoResults: "見つかりませんでした。",
 			AboutBody: "こんにちは、Neval です。ここには日記や日々の出来事、プログラミングのメモを書いています。", AboutCode: "このブログのソースコード（GitHub）",
 			Words: "%d 文字", Minutes: "約 %d 分で読めます", Untranslated: "この記事はまだ翻訳されていません。以下は原文です。",
+			MoodAll: "すべての日", MoodFill: "今日を記録", MoodGood: "その日のよかったこと",
 			Blogs: "雑記", Journal: "日記",
 			Menu: "メニュー", Seeing: "表示中：", SeeingAs: "、このブログの", Author: "著者",
 			Repost: "共有", Dislike: "興味なし", More: "その他", CopyLink: "リンクをコピー", Copied: "リンクをコピーしました",

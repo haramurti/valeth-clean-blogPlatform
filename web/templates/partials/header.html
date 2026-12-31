@@ -1,20 +1,20 @@
 <header class="site-header">
     <details class="menu">
-        <summary title="{{ .T.Menu }}" aria-label="{{ .T.Menu }}"><svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#menu"/></svg></summary>
+        <summary title="{{ .T.Menu }}" aria-label="{{ .T.Menu }}"><svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg?v=2#menu"/></svg></summary>
         <div>
             {{ template "partials/nav" . }}
             {{ template "partials/langs" . }}
         </div>
     </details>
-    <a class="logo" href="{{ .Lang.Prefix }}/">{{ .Site }}</a>
+    <a class="logo" href="{{ .Lang.Prefix }}/">{{ if .OwnerLogo }}<img src="/admin/logo.png" alt="" width="40" height="38">{{ end }}{{ .Site }}</a>
     <form class="top-search" action="{{ .Lang.Prefix }}/search" role="search">
         <label>
-        <svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#search"/></svg>
+        <svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg?v=2#search"/></svg>
         <input type="search" name="q" placeholder="{{ .T.Search }}" aria-label="{{ .T.SearchPlaceholder }}">
         </label>
     </form>
     {{ template "partials/langs" . }}
-    {{ if .IsOwner }}<a class="primary" href="/admin/new{{ if eq .Path "/journal" }}?section=journal{{ end }}"><svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#write"/></svg><span>{{ .T.Write }}</span></a>{{ end }}
+    {{ if .IsOwner }}<a class="primary" href="{{ if eq .Path "/journal" }}/admin/day{{ else }}/admin/new{{ end }}"><svg width="24" height="24" aria-hidden="true"><use href="/static/icons.svg?v=2#write"/></svg><span>{{ .T.Write }}</span></a>{{ end }}
     {{ with .Profile }}{{ if .ID }}
     <a class="me" href="{{ if $.IsOwner }}/admin/profile{{ else }}{{ $.Lang.Prefix }}/about{{ end }}" title="{{ if $.IsOwner }}{{ $.T.EditProfile }}{{ else }}{{ .Name }}{{ end }}" aria-label="{{ if $.IsOwner }}{{ $.T.EditProfile }}{{ else }}{{ .Name }}{{ end }}">{{ template "partials/avatar" . }}</a>
     {{ end }}{{ end }}

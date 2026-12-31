@@ -2,6 +2,7 @@ package http
 
 import (
 	"log"
+	"os"
 	"sync"
 	"time"
 
@@ -36,6 +37,7 @@ func (o *OwnerProfile) Get() domain.User {
 		return o.user
 	}
 	user, err := o.users.GetProfile(utils.AdminID())
+	user.Verified = true
 	if err != nil {
 		log.Println("Gagal ambil profil:", err)
 		return o.user
@@ -56,14 +58,24 @@ func (o *OwnerProfile) Update(change func(*domain.User)) error {
 	if err := o.users.UpdateUser(&user); err != nil {
 		return err
 	}
+	user.Verified = true
 	o.user, o.loadedAt = user, time.Now()
 	return nil
 }
 
 // Middleware nyediain .Profile dan .IsOwner buat semua template
+// ownerLogo cuma tampil buat pemilik blog dan nggak ikut ke git
+var ownerLogo = "./private/logo.png"
+
 func (o *OwnerProfile) Middleware(c *fiber.Ctx) error {
 	userID, err := utils.ParseToken(c.Cookies(sessionCookie))
-	if err := c.Bind(fiber.Map{"Profile": o.Get(), "IsOwner": err == nil && utils.IsAdmin(int(userID))}); err != nil {
+	isOwner := err == nil && utils.IsAdmin(int(userID))
+	hasLogo := false
+	if isOwner {
+		_, err := os.Stat(ownerLogo)
+		hasLogo = err == nil
+	}
+	if err := c.Bind(fiber.Map{"Profile": o.Get(), "IsOwner": isOwner, "OwnerLogo": hasLogo}); err != nil {
 		return err
 	}
 	return c.Next()
@@ -75,6 +87,7 @@ func (o *OwnerProfile) AuthorOf(p domain.Post) domain.User {
 		if owner := o.Get(); owner.ID != 0 {
 			return owner
 		}
+		p.User.Verified = true
 	}
 	return p.User
 }

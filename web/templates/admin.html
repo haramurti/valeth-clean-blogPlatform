@@ -8,7 +8,7 @@
 
     <main>
         <div class="toolbar">
-            <a class="back" href="/admin">Daftar</a>
+            <a class="back" href="/admin{{ if .InJournal }}/journal{{ end }}">Daftar</a>
             <span class="status meta" role="status">{{ if not .ListFirst }}{{ .Notice }}{{ end }}</span>
             {{ if .Post.ID }}
             <a href="/post?id={{ .Post.ID }}">Lihat</a>

@@ -14,6 +14,7 @@
             <a href="{{ .Lang.Prefix }}/journal"{{ if eq .Section "/journal" }} aria-current="page"{{ end }}>{{ .T.Journal }}</a>
         </nav>
         {{ end }}
+        {{ if eq .Section "/journal" }}{{ template "partials/daily" . }}{{ end }}
         {{ range .Entries }}
         <article class="entry"{{ if not .Translated }} lang="id"{{ end }}>
             <div class="entry-text">
@@ -25,13 +26,14 @@
             {{ if .Image }}<a class="thumb" href="{{ $.Lang.Prefix }}/post?id={{ .ID }}" tabindex="-1" aria-hidden="true"><img src="{{ .Image }}" alt="" loading="lazy"></a>{{ end }}
         </article>
         {{ else }}
-        <p class="meta">{{ if eq .Section "/library" }}{{ .T.SavedEmpty }}{{ else }}{{ .T.Empty }}{{ end }}</p>
+        {{ if and .OwnerLogo (eq .Section "/journal") (not (and .Daily .Daily.Entries)) }}<img class="bird" src="/admin/logo.png" alt="" width="112" height="107">{{ end }}
+        <p class="meta">{{ if eq .Section "/library" }}{{ .T.SavedEmpty }}{{ else if not (and .Daily .Daily.Entries) }}{{ .T.Empty }}{{ end }}</p>
         {{ end }}
         {{ if .HasMore }}<p class="all"><a class="more" href="{{ .Lang.Prefix }}/archive">{{ .T.AllPosts }}</a></p>{{ end }}
         </div>
         {{ template "partials/left" . }}
         {{ template "partials/side" . }}
     </main>
-    <script src="/static/actions.js"></script>
+    <script src="/static/actions.js?v=2"></script>
 </body>
 </html>

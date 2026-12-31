@@ -15,11 +15,11 @@
     <form class="votes" method="post" action="/vote" data-failed="{{ $.T.VoteFailed }}">
         <p>{{ $.T.VoteTitle }}</p>
         <button name="value" value="1" title="{{ $.T.VoteUp }}" aria-label="{{ $.T.VoteUp }}" aria-pressed="{{ eq $.MyVote "1" }}">
-            <svg class="up" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#dislike"/></svg>
+            <svg class="up" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg?v=2#dislike"/></svg>
             <span>{{ $.Votes.Up }}</span>
         </button>
         <button name="value" value="-1" title="{{ $.T.VoteDown }}" aria-label="{{ $.T.VoteDown }}" aria-pressed="{{ eq $.MyVote "-1" }}">
-            <svg width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#dislike"/></svg>
+            <svg width="20" height="20" aria-hidden="true"><use href="/static/icons.svg?v=2#dislike"/></svg>
             <span>{{ $.Votes.Down }}</span>
         </button>
         <span class="meta" role="status"></span>

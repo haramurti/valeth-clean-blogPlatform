@@ -7,6 +7,8 @@ services:
       - "8081:8081"
     env_file:
       - .env
+    volumes:
+      - ./private:/app/private:ro # logo khusus pemilik blog, boleh kosong
     networks:
       - blog_network
 

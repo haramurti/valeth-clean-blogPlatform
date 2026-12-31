@@ -1,8 +1,12 @@
     <aside>
         <header>
             <a class="logo" href="/admin">{{ .Site }}</a>
-            <a class="primary" href="/admin/new">Tulis baru</a>
+            {{ if .InJournal }}<a class="primary" href="/admin/day">Isi hari ini</a>{{ else }}<a class="primary" href="/admin/new">Tulis blog</a>{{ end }}
         </header>
+        <nav class="kinds" aria-label="Jenis tulisan">
+            <a href="/admin"{{ if not .InJournal }} aria-current="true"{{ end }}>Blog</a>
+            <a href="/admin/journal"{{ if .InJournal }} aria-current="true"{{ end }}>Journal</a>
+        </nav>
         <input class="filter" type="search" placeholder="Cari" aria-label="Cari tulisan">
         {{ if and .ListFirst .Notice }}<p class="note" role="status">{{ .Notice }}</p>{{ end }}
         <div class="list">
@@ -10,9 +14,9 @@
             <section>
                 <h2>{{ .Name }}</h2>
                 {{ range .Items }}
-                <a href="/admin/edit/{{ .ID }}"{{ if eq .ID $.Post.ID }} aria-current="page"{{ end }} data-text="{{ .Title }} {{ .Content }}">
+                <a href="{{ .Href }}"{{ if .Current }} aria-current="page"{{ end }} data-text="{{ .Title }} {{ .Text }}">
                     <strong>{{ if .Featured }}★ {{ end }}{{ .Title }}</strong>
-                    <span><time>{{ .CreatedAt.Format "02/01/06" }}</time>{{ if .Journal }}Journal · {{ end }} {{ if .Author }}{{ .Author }} · {{ end }}{{ .Excerpt }}</span>
+                    <span><time>{{ .Time.Format "02/01/06" }}</time> {{ if .Label }}{{ .Label }} · {{ end }}<i>{{ .Excerpt }}</i></span>
                 </a>
                 {{ end }}
             </section>
@@ -26,8 +30,9 @@
     {
         // Posisi daftar jangan balik ke atas tiap pindah tulisan
         const list = document.querySelector('.list');
-        list.scrollTop = sessionStorage.getItem('adminScroll') || 0;
-        addEventListener('pagehide', () => sessionStorage.setItem('adminScroll', list.scrollTop));
+        const key = 'adminScroll{{ if .InJournal }}Journal{{ end }}';
+        list.scrollTop = sessionStorage.getItem(key) || 0;
+        addEventListener('pagehide', () => sessionStorage.setItem(key, list.scrollTop));
 
         document.querySelector('.filter').addEventListener('input', (e) => {
             const words = e.target.value.trim().toLowerCase();

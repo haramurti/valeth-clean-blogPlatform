@@ -1,1 +1,1 @@
-<p class="seeing"><svg width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#compass"/></svg><span>{{ .Lang.Text.Seeing }} <b>{{ .Author.Name }}</b> {{ .Lang.Text.SeeingAs }} <b>{{ .Lang.Text.Author }}</b></span></p>
+<p class="seeing"><svg width="16" height="16" aria-hidden="true"><use href="/static/icons.svg?v=2#compass"/></svg><span>{{ .Lang.Text.Seeing }} <b>{{ .Author.Name }}</b>{{ template "partials/verified" .Author }} {{ .Lang.Text.SeeingAs }} <b>{{ .Lang.Text.Author }}</b></span></p>

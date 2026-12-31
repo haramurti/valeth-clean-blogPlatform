@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,10 +30,11 @@ type AdminHandler struct {
 	messages    domain.MessageRepository
 	storage     ImageStorage
 	owner       *OwnerProfile
+	days        domain.DayRepository
 }
 
-func NewAdminHandler(app *fiber.App, u domain.PostUseCase, m domain.MessageRepository, s ImageStorage, owner *OwnerProfile) {
-	h := &AdminHandler{postUseCase: u, messages: m, storage: s, owner: owner}
+func NewAdminHandler(app *fiber.App, u domain.PostUseCase, m domain.MessageRepository, s ImageStorage, owner *OwnerProfile, days domain.DayRepository) {
+	h := &AdminHandler{postUseCase: u, messages: m, storage: s, owner: owner, days: days}
 
 	admin := app.Group("/admin", middleware.AuthProtected, middleware.AdminOnly)
 	admin.Get("/", h.List)
@@ -47,16 +49,28 @@ func NewAdminHandler(app *fiber.App, u domain.PostUseCase, m domain.MessageRepos
 	admin.Get("/profile", h.Profile)
 	admin.Post("/profile", h.UpdateProfile)
 	admin.Post("/grid/:key", h.UpdateGrid)
+	admin.Get("/journal", h.Journal)
+	admin.Get("/logo.png", func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderCacheControl, "private, no-cache")
+		return c.SendFile(ownerLogo)
+	})
+	admin.Get("/day", h.Today)
+	admin.Get("/day/:date", h.Day)
+	admin.Post("/day/:date", h.SaveDay)
+	admin.Post("/day/:date/delete", h.DeleteDay)
 	admin.Get("/messages", h.Messages)
 	admin.Post("/messages/delete/:id", h.DeleteMessage)
 	admin.Post("/delete/:id", h.Delete)
 }
 
-// adminItem adalah satu baris di daftar sebelah kiri
+// adminItem adalah satu baris di daftar sebelah kiri: tulisan atau jurnal harian
 type adminItem struct {
-	domain.Post
-	Excerpt string
-	Author  string // cuma diisi kalau bukan tulisan pemilik blog
+	Href, Title, Excerpt string
+	Label                string // penulis lain, atau tanda jurnal yang dibuka buat umum
+	Text                 string // buat pencarian
+	Time                 time.Time
+	Current, Archived    bool
+	Featured             bool
 }
 
 type adminGroup struct {
@@ -66,20 +80,33 @@ type adminGroup struct {
 
 var monthNames = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
+func postItems(posts []domain.Post, journal bool, current uint) (items []adminItem) {
+	for _, p := range posts {
+		if p.Journal != journal {
+			continue
+		}
+		item := adminItem{
+			Href: fmt.Sprintf("/admin/edit/%d", p.ID), Title: p.Title, Excerpt: excerpt(p.Content, 80), Text: p.Content,
+			Time: p.CreatedAt, Current: p.ID == current, Archived: p.Archived, Featured: p.Featured,
+		}
+		if !utils.IsOwner(int(p.UserID)) {
+			item.Label = p.User.Name
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
 // groupForAdmin ngelompokin per bulan, terus yang diarsipin ditaruh paling bawah
-func groupForAdmin(posts []domain.Post) []adminGroup {
+func groupForAdmin(items []adminItem) []adminGroup {
 	var groups []adminGroup
 	archived := adminGroup{Name: "Diarsipin"}
-	for _, p := range posts {
-		item := adminItem{Post: p, Excerpt: excerpt(p.Content, 80)}
-		if !utils.IsOwner(int(p.UserID)) {
-			item.Author = p.User.Name
-		}
-		if p.Archived {
+	for _, item := range items {
+		if item.Archived {
 			archived.Items = append(archived.Items, item)
 			continue
 		}
-		name := fmt.Sprintf("%s %d", monthNames[p.CreatedAt.Month()-1], p.CreatedAt.Year())
+		name := fmt.Sprintf("%s %d", monthNames[item.Time.Month()-1], item.Time.Year())
 		if len(groups) == 0 || groups[len(groups)-1].Name != name {
 			groups = append(groups, adminGroup{Name: name})
 		}
@@ -102,14 +129,28 @@ func translatedInto(id uint) string {
 	return strings.Join(labels, " ")
 }
 
-// render nampilin daftar tulisan di kiri dan isi template di kanan
+// render nampilin daftar di kiri (tab Blog atau Journal) dan isi template di kanan
 func (h *AdminHandler) render(c *fiber.Ctx, view, title string, posts []domain.Post, data fiber.Map) error {
 	count, err := h.messages.Count()
 	if err != nil {
 		return c.Status(500).SendString("Error database: " + err.Error())
 	}
+	post, _ := data["Post"].(domain.Post)
+	open, isDay := data["Day"].(domain.Day)
+	journal := isDay || post.Journal
+	items := postItems(posts, journal, post.ID)
+	if journal {
+		days, err := h.days.All()
+		if err != nil {
+			return c.Status(500).SendString("Error database: " + err.Error())
+		}
+		items = append(items, dayItems(days, open)...)
+		slices.SortStableFunc(items, func(a, b adminItem) int { return b.Time.Compare(a.Time) })
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
+	}
+	data["InJournal"] = journal
 	data["Title"], data["Site"] = title+" - "+siteName, siteName
-	data["Groups"], data["MessageCount"], data["Notice"] = groupForAdmin(posts), count, c.Query("notice")
+	data["Groups"], data["MessageCount"], data["Notice"] = groupForAdmin(items), count, c.Query("notice")
 	return c.Render(view, data)
 }
 
@@ -130,7 +171,7 @@ func (h *AdminHandler) List(c *fiber.Ctx) error {
 	}
 	var latest domain.Post
 	for _, p := range posts {
-		if !p.Archived {
+		if !p.Archived && !p.Journal {
 			latest = p
 			break
 		}

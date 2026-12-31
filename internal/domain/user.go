@@ -16,6 +16,9 @@ type User struct {
 	Grid     map[string]GridCell `json:"-" gorm:"type:text;serializer:json"`
 	Password string              `json:"-"`
 
+	// Verified nyalain centang biru di sebelah nama. Diisi server buat pemilik blog, nggak disimpen.
+	Verified bool `json:"-" gorm:"-"`
+
 	CreatedAt time.Time `json:"created_at"`
 
 	//buat bookmars
